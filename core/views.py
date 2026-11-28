@@ -2,7 +2,7 @@ import json
 from decimal import Decimal
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponse
-from django.db.models import Sum, Count, F, Q, ProtectedError
+from django.db.models import Sum, Count, F, Q, ProtectedError, Case, When, DecimalField
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
@@ -240,13 +240,11 @@ def _resolver_pos_filtro(request):
 # ============================================================
 @requiere_admin
 def dashboard(request):
-    from datetime import timedelta
-    from django.utils import timezone
-    from django.conf import settings
-    ahora = timezone.make_aware(ahora_servidor().replace(hour=0, minute=0, second=0, microsecond=0))
-    inicio_dia = ahora
-    fin_dia = inicio_dia + timedelta(days=1)
-    
+    # La fecha siempre es la LOCAL (America/Havana), nunca la del servidor:
+    # en PythonAnywhere `datetime.now()` está en UTC y desplazaba el rango 5 h.
+    hoy = timezone.localdate()
+    inicio_dia, fin_dia = _rango_fecha_local(hoy)
+
     total_productos = Producto.objects.filter(activo=True).count()
     stock_bajo = Producto.objects.filter(activo=True, stock__lte=F('stock_minimo')).count()
     total_categorias = Categoria.objects.count()
@@ -260,19 +258,31 @@ def dashboard(request):
     ).aggregate(total=Sum('total'))['total'] or 0
     empleados_en_turno = Empleado.objects.filter(activo=True, turnos__abierto=True).distinct().count()
 
-    # Top 5 productos mas vendidos hoy
-    top_productos_qs = DetalleVenta.objects.filter(
+    # Costo real de lo vendido: el congelado al vender (precios volátiles en
+    # Cuba). Los registros anteriores a ese campo usan el precio actual.
+    costo_unitario = Case(
+        When(costo_unitario_base__gt=0, then=F('costo_unitario_base')),
+        default=F('producto__precio_compra'),
+        output_field=DecimalField(max_digits=12, decimal_places=2),
+    )
+    detalles_hoy = DetalleVenta.objects.filter(
         venta__fecha_venta__gte=inicio_dia,
         venta__fecha_venta__lt=fin_dia,
         venta__cancelada=False
-    ).values(
+    )
+    ganancias_hoy = detalles_hoy.aggregate(
+        total=Sum(F('subtotal') - F('cantidad_base') * costo_unitario)
+    )['total'] or Decimal('0')
+
+    # Top 5 productos mas vendidos hoy
+    top_productos_qs = detalles_hoy.values(
         'producto__nombre', 'producto__codigo',
         'producto__precio_compra', 'producto__precio_venta',
         'producto__unidad_medida'
     ).annotate(
         total_vendido=Sum('cantidad_base'),
         total_ingreso=Sum('subtotal'),
-        total_costo=Sum(F('cantidad_base') * F('producto__precio_compra'))
+        total_costo=Sum(F('cantidad_base') * costo_unitario)
     ).order_by('-total_vendido')[:5]
     top_productos = []
     for p in top_productos_qs:
@@ -295,6 +305,7 @@ def dashboard(request):
         'total_categorias': total_categorias,
         'valor_inventario': valor_inventario,
         'total_ventas_hoy': total_ventas_hoy,
+        'ganancias_hoy': ganancias_hoy,
         'empleados_en_turno': empleados_en_turno,
         'top_productos': top_productos,
     }
@@ -2196,8 +2207,11 @@ def _obtener_datos_ipb(fecha, punto_venta=None):
         producto__visible_pos=True
     ).select_related('producto__categoria').order_by('producto__nombre')
     
+    # IMPORTANTE: filtrar por RANGO LOCAL, nunca por __date=. En MySQL
+    # DATE(campo) se evalúa en UTC y pierde las operaciones de la noche
+    # (19:00-23:59 hora de Cuba), que se guardan ya en el día siguiente UTC.
     entradas_dia = EntradaProducto.objects.filter(
-        fecha_entrada__date=fecha
+        fecha_entrada__gte=inicio, fecha_entrada__lte=fin
     ).values('producto_id').annotate(
         total_costo=Sum('costo_total'),
         total_cantidad=Sum('cantidad')
@@ -2208,13 +2222,15 @@ def _obtener_datos_ipb(fecha, punto_venta=None):
     # presentación tiene su precio: cartón ≠ unidad). Sin esto, 130 huevos
     # a $170 + 2 cartones a $4500 se calcularían como 190 x $170.
     ventas_det = DetalleVenta.objects.filter(
-        venta__fecha_venta__date=fecha, venta__cancelada=False
+        venta__fecha_venta__gte=inicio, venta__fecha_venta__lte=fin,
+        venta__cancelada=False
     ).values('producto_id').annotate(ingreso_real=Sum('subtotal'))
     ingreso_map = {v['producto_id']: Decimal(str(v['ingreso_real'] or 0)) for v in ventas_det}
     # Precio histórico del día: PU dominante cobrado ese día por producto.
     # Sin esto, un cambio 520→540 reescribe el IPB viejo con el precio actual.
     pu_qs = DetalleVenta.objects.filter(
-        venta__fecha_venta__date=fecha, venta__cancelada=False
+        venta__fecha_venta__gte=inicio, venta__fecha_venta__lte=fin,
+        venta__cancelada=False
     ).values('producto_id', 'precio_unitario').annotate(cant=Sum('cantidad'))
     _pu_best = {}
     for r in pu_qs:
@@ -2231,7 +2247,8 @@ def _obtener_datos_ipb(fecha, punto_venta=None):
     # Solo presentaciones distintas a la unidad base (factor != 1): las ventas
     # en unidades no ensucian el IPB.
     mix_qs = DetalleVenta.objects.filter(
-        venta__fecha_venta__date=fecha, venta__cancelada=False
+        venta__fecha_venta__gte=inicio, venta__fecha_venta__lte=fin,
+        venta__cancelada=False
     ).values('producto_id', 'presentacion__nombre', 'presentacion__factor').annotate(
         cant=Sum('cantidad'), sub=Sum('subtotal'))
     mix_map = {}
@@ -2354,7 +2371,7 @@ def _obtener_datos_ipb(fecha, punto_venta=None):
         })
     
     resumen_dinero = Venta.objects.filter(
-        fecha_venta__date=fecha,
+        fecha_venta__gte=inicio, fecha_venta__lte=fin,
         cancelada=False
     ).aggregate(
         efectivo=Sum('monto_recibido'),
@@ -2699,13 +2716,13 @@ def _sincronizar_inventario_dia(fecha):
     productos = Producto.objects.filter(activo=True, visible_pos=True)
 
     ventas_dia = DetalleVenta.objects.filter(
-        venta__fecha_venta__date=fecha,
+        venta__fecha_venta__gte=inicio, venta__fecha_venta__lte=fin,
         venta__cancelada=False
     ).values('producto_id').annotate(cantidad_vendida=Sum('cantidad_base'))
     ventas_map = {v['producto_id']: v['cantidad_vendida'] or 0 for v in ventas_dia}
-    
+
     entradas_dia = EntradaProducto.objects.filter(
-        fecha_entrada__date=fecha
+        fecha_entrada__gte=inicio, fecha_entrada__lte=fin
     ).values('producto_id').annotate(cantidad_entrada=Sum('cantidad'))
     entradas_map = {e['producto_id']: e['cantidad_entrada'] or 0 for e in entradas_dia}
     
@@ -2806,11 +2823,11 @@ def _movs_dia_producto(producto, fecha):
         return Decimal(str(v or 0))
 
     ent = EntradaProducto.objects.filter(
-        fecha_entrada__date=fecha, producto=producto
+        fecha_entrada__gte=inicio, fecha_entrada__lte=fin, producto=producto
     ).aggregate(t=Sum('cantidad'))['t'] or 0
     ven = DetalleVenta.objects.filter(
-        venta__fecha_venta__date=fecha, venta__cancelada=False,
-        producto=producto
+        venta__fecha_venta__gte=inicio, venta__fecha_venta__lte=fin,
+        venta__cancelada=False, producto=producto
     ).aggregate(t=Sum('cantidad_base'))['t'] or 0
     don = RetiroDonacion.objects.filter(
         fecha_retiro__gte=inicio, fecha_retiro__lte=fin, producto=producto

@@ -3,6 +3,8 @@ from django.db.models import Sum, Count
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from django.utils import timezone
+from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
 
@@ -726,9 +728,13 @@ class InventarioDiario(models.Model):
         # Si no se pasan explícitas, se consultan para esta fecha/producto.
         from decimal import Decimal
         if donaciones is None or salidas_deuda is None:
+            # Rango local: DATE(campo) se evalúa en UTC en MySQL y pierde las
+            # salidas de la noche (hora de Cuba), rompiendo el stock final.
+            ini = timezone.make_aware(datetime.combine(self.fecha, datetime.min.time()))
+            fin = timezone.make_aware(datetime.combine(self.fecha, datetime.max.time()))
             try:
                 d = RetiroDonacion.objects.filter(
-                    fecha_retiro__date=self.fecha,
+                    fecha_retiro__gte=ini, fecha_retiro__lte=fin,
                     producto=self.producto,
                 ).aggregate(t=models.Sum('cantidad'))['t'] or 0
                 donaciones = Decimal(str(d))
@@ -736,13 +742,13 @@ class InventarioDiario(models.Model):
                 donaciones = Decimal('0')
             try:
                 du = Deuda.objects.filter(
-                    fecha_registro__date=self.fecha,
+                    fecha_registro__gte=ini, fecha_registro__lte=fin,
                     tipo='producto',
                     producto=self.producto,
                 ).aggregate(t=models.Sum('cantidad_base'))['t'] or 0
                 if not du:
                     du = Deuda.objects.filter(
-                        fecha_registro__date=self.fecha,
+                        fecha_registro__gte=ini, fecha_registro__lte=fin,
                         tipo='producto',
                         producto=self.producto,
                         cantidad_base=0,
