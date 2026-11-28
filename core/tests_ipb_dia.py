@@ -3,6 +3,10 @@
 En MySQL, DATE(campo) se evalúa en UTC: las operaciones de la noche cubana
 (19:00-23:59 local) se guardan en el día siguiente UTC y desaparecían del
 IPB, de las entradas y del resumen de ganancias.
+
+También cubre el caso de un stock_inicial negativo arrastrado de días
+anteriores, que hacía que el stock final del IPB no cuadrara con la
+existencia real del producto.
 """
 from datetime import datetime, time, timedelta
 from decimal import Decimal
@@ -13,7 +17,10 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import DetalleVenta, EntradaProducto, PerfilUsuario, Producto, Venta
+from .models import (
+    Deuda, Deudor, DetalleVenta, EntradaProducto, InventarioDiario,
+    PerfilUsuario, Producto, Venta,
+)
 from .views import _obtener_datos_ipb, _rango_fecha_local, _sincronizar_inventario_dia
 
 
@@ -79,6 +86,66 @@ class IpbDiaLocalTest(TestCase):
         self.assertEqual(fin.date(), dia)
         self.assertEqual(timezone.localtime(inicio).hour, 0)
         self.assertEqual(timezone.localtime(fin).hour, 23)
+
+
+@override_settings(TIME_ZONE='America/Havana')
+class IpbStockInicialNegativoTest(TestCase):
+    """Caso PRD-0361: inicial -21, +10 entradas, deuda 4, final -15.
+
+    El stock vivo del producto es 15; el IPB debe reanclar el inicial a 9
+    para que el final cuadre con la existencia real.
+    """
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='ipb_negativo', password='x')
+        self.producto = Producto.objects.create(
+            nombre='Arroz PRD-0361', unidad_medida='unidades',
+            precio_compra=Decimal('1010'), precio_venta=Decimal('1200'),
+            stock=Decimal('15'),
+        )
+
+    def test_ipb_reancla_inicial_negativo_al_stock_vivo(self):
+        hoy = timezone.localdate()
+        deudor = Deudor.objects.create(nombre='Deudor IPB')
+        Deuda.objects.create(
+            numero_deuda=Deuda.generar_numero(), deudor=deudor,
+            tipo='producto', producto=self.producto,
+            cantidad=4, cantidad_base=4,
+            precio_unitario=Decimal('1200'), monto=Decimal('4800'),
+            registrada_por=self.user,
+        )
+        EntradaProducto.objects.create(
+            numero_entrada='ENT-PRD0361-1', producto=self.producto,
+            cantidad=Decimal('10'), costo_unitario=Decimal('1010'),
+        )
+        InventarioDiario.objects.create(
+            fecha=hoy, producto=self.producto,
+            stock_inicial=Decimal('-21'), entradas=Decimal('0'),
+            ventas=Decimal('0'), stock_final=Decimal('-21'),
+        )
+
+        _sincronizar_inventario_dia(hoy)
+
+        inv = InventarioDiario.objects.get(fecha=hoy, producto=self.producto)
+        self.assertEqual(inv.stock_inicial, Decimal('9'))
+        self.assertEqual(inv.stock_final, Decimal('15'))
+
+        datos = _obtener_datos_ipb(hoy)
+        fila = [r for r in datos['reporte'] if r['producto'].pk == self.producto.pk][0]
+        self.assertEqual(fila['stock_inicial'], Decimal('9'))
+        self.assertEqual(fila['stock_final'], Decimal('15'))
+        self.assertEqual(fila['en_deuda'], Decimal('4'))
+
+    def test_ipb_no_reescribe_el_historial_cerrado(self):
+        ayer = timezone.localdate() - timedelta(days=1)
+        inv = InventarioDiario.objects.create(
+            fecha=ayer, producto=self.producto,
+            stock_inicial=Decimal('-21'), entradas=Decimal('0'),
+            ventas=Decimal('0'), stock_final=Decimal('-21'), cerrado=True,
+        )
+        _sincronizar_inventario_dia(ayer)
+        inv.refresh_from_db()
+        self.assertEqual(inv.stock_final, Decimal('-21'))
 
 
 @override_settings(TIME_ZONE='America/Havana')

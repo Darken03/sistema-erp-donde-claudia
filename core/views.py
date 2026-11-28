@@ -2802,6 +2802,19 @@ def _sincronizar_inventario_dia(fecha):
             inventario.save()
             continue
 
+        # Hoy: reanclar al stock vivo si el inicial heredado está corrupto.
+        # Un stock_inicial/final negativo arrastrado de días anteriores hace
+        # que el IPB muestre una existencia falsa (ej. -15 cuando el producto
+        # tiene 15). Solo se corrige HOY: el historial cerrado no se toca.
+        if fecha == hoy:
+            ini_actual = _dec(inventario.stock_inicial)
+            final_actual = (ini_actual + _dec(entradas) - _dec(ventas)
+                            - _dec(donaciones) - _dec(salidas_deuda))
+            if ini_actual < 0 or final_actual < 0:
+                inventario.stock_inicial = (
+                    _dec(producto.stock) - _dec(entradas) + _dec(ventas)
+                    + _dec(donaciones) + _dec(salidas_deuda))
+
         # Hoy: congelar inicial en el primer valor válido.
         if inventario.stock_inicial == 0 and inv_anterior is not None:
             inventario.stock_inicial = inv_anterior.stock_final
