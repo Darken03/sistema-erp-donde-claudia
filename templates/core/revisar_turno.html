@@ -5,19 +5,57 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <h2 class="mb-0"><i class="bi bi-clipboard2-check me-2"></i>Revisar turno · {{ empleado }}</h2>
-    <div class="d-flex gap-2">
+    <h2 class="mb-0"><i class="bi bi-clipboard2-check me-2"></i>Revisar turno · {{ empleado_display }}</h2>
+    <div class="d-flex gap-2 flex-wrap">
         <a href="{% url 'core:arqueos_admin' %}" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-left me-1"></i> Arqueos
         </a>
+        {% if empleado %}
         <a href="{% url 'core:empleado_turnos' empleado.pk %}" class="btn btn-outline-secondary">Turnos</a>
+        {% endif %}
     </div>
 </div>
 
 <div class="alert {% if turno.abierto %}alert-primary{% else %}alert-secondary{% endif %}">
     Apertura: <strong>{{ turno.fecha_apertura|date:"d/m/Y H:i" }}</strong> ·
+    Empleado: <strong>{{ empleado_display }}</strong> ·
     Ventas: <strong>{{ resumen.num_ventas }}</strong> · Total: <strong class="mono">${{ resumen.total_ventas|floatformat:2 }}</strong> ·
     Estado: <strong>{% if turno.abierto %}Abierto{% else %}Cerrado {{ turno.fecha_cierre|date:"d/m H:i" }}{% endif %}</strong>
+</div>
+
+<!-- Acciones administrativas sobre el turno (incluye cierre forzado) -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <strong>Acciones del turno</strong>
+            <div class="text-muted small">
+                {% if turno.abierto %}
+                El cierre normal exige arqueo y conteos decididos. Si el turno quedó abandonado, ciérralo de forma forzada.
+                {% else %}
+                El turno está cerrado. Puedes eliminarlo; las ventas y gastos se conservan en el historial.
+                {% endif %}
+            </div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            {% if turno.abierto %}
+            <form method="post" action="{% url 'core:turno_forzar_cierre' turno.pk %}"
+                  onsubmit="return confirm('¿Forzar el cierre de este turno? Se cerrarán también los arqueos y conteos pendientes, sin ajustar el inventario.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-warning">
+                    <i class="bi bi-exclamation-triangle me-1"></i> Forzar cierre
+                </button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'core:turno_eliminar' turno.pk %}"
+                  onsubmit="return confirm('¿Eliminar este turno? Se borrarán su arqueo y conteos. Las ventas y gastos quedarán en el historial sin turno.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger">
+                    <i class="bi bi-trash me-1"></i> Eliminar turno
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
 </div>
 
 {% if turno.abierto %}

@@ -230,17 +230,36 @@ class ArqueoConteoTest(TestCase):
         r = self.client.get(reverse('core:arqueos_admin'))
         self.assertEqual(r.status_code, 302)
 
-    def test_eliminar_empleado_con_ventas_lo_desactiva(self):
-        # cajero1 tiene una venta: borrarlo debe desactivarlo, sin error 500.
+    def test_eliminar_empleado_con_ventas_guarda_nombre_y_borra_fk(self):
+        # cajero1 tiene venta, gasto y turno: debe borrarse de verdad y
+        # esos registros conservar su nombre con la FK en NULL.
         emp_id = self.empleado.pk
         user_id = self.cajero.pk
         self.client.login(username='admin1', password='x12345')
+        r = self.client.get(reverse('core:empleado_eliminar', args=[emp_id]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'conservar')
         r = self.client.post(reverse('core:empleado_eliminar', args=[emp_id]))
         self.assertEqual(r.status_code, 302)
-        self.empleado.refresh_from_db()
-        self.cajero.refresh_from_db()
-        self.assertFalse(self.empleado.activo)
-        self.assertFalse(self.cajero.is_active)
+        self.assertFalse(Empleado.objects.filter(pk=emp_id).exists())
+        self.assertFalse(User.objects.filter(pk=user_id).exists())
+
+        venta = Venta.objects.get(pk=self.venta.pk)
+        self.assertIsNone(venta.cajero_id)
+        self.assertEqual(venta.cajero_nombre, 'cajero1')
+        self.assertEqual(venta.cajero_display, 'cajero1')
+
+        gasto = Gasto.objects.get(numero_gasto='GST-000001')
+        self.assertIsNone(gasto.cajero_id)
+        self.assertEqual(gasto.cajero_nombre, 'cajero1')
+
+        turno = Turno.objects.get(pk=self.turno.pk)
+        self.assertIsNone(turno.empleado_id)
+        self.assertFalse(turno.abierto)
+        self.assertEqual(turno.empleado_nombre, 'cajero1')
+        self.assertEqual(turno.empleado_display, 'cajero1')
+        self.assertEqual(turno.ventas.count(), 1)
+
         # Y ya no puede loguearse.
         self.client.logout()
         self.assertFalse(self.client.login(username='cajero1', password='x12345'))
@@ -334,3 +353,64 @@ class ArqueoConteoTest(TestCase):
         r = self.client.get(reverse('core:conteo_comparar', args=[conteo.pk]))
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, '-2')
+
+
+class TurnoForzarCierreTest(TestCase):
+    """Cierre forzado y borrado de turnos abandonados."""
+
+    def setUp(self):
+        self.cajero = _usuario('cajeroF')
+        self.admin = _usuario('adminF', 'admin')
+        self.admin.is_staff = True
+        self.admin.is_superuser = True
+        self.admin.save()
+        self.empleado = Empleado.objects.create(
+            user=self.cajero, salario=0, activo=True)
+        self.turno = Turno.objects.create(empleado=self.empleado)
+        self.client.login(username='adminF', password='x12345')
+
+    def test_boton_forzar_cierre_en_revision(self):
+        r = self.client.get(reverse('core:revisar_turno', args=[self.turno.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Forzar cierre')
+
+    def test_forzar_cierre_sin_arqueo_ni_conteo(self):
+        r = self.client.post(
+            reverse('core:turno_forzar_cierre', args=[self.turno.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.turno.refresh_from_db()
+        self.assertFalse(self.turno.abierto)
+        self.assertIsNotNone(self.turno.fecha_cierre)
+
+    def test_forzar_cierre_deja_arqueo_y_conteos_coherentes(self):
+        arqueo = ArqueoTurno.objects.create(
+            turno=self.turno, estado='declarado', declarado_por=self.cajero)
+        conteo = ConteoCiego.objects.create(
+            turno=self.turno, creado_por=self.cajero)
+        self.client.post(
+            reverse('core:turno_forzar_cierre', args=[self.turno.pk]))
+        arqueo.refresh_from_db()
+        conteo.refresh_from_db()
+        self.assertEqual(arqueo.estado, 'confirmado')
+        self.assertEqual(arqueo.decision, 'aceptar')
+        self.assertEqual(conteo.estado, 'cerrado')
+        self.assertEqual(conteo.decision, 'aceptado')
+
+    def test_no_borrar_turno_abierto_y_borrar_cerrado(self):
+        # Abierto: no se borra.
+        self.client.post(
+            reverse('core:turno_eliminar', args=[self.turno.pk]))
+        self.assertTrue(Turno.objects.filter(pk=self.turno.pk).exists())
+
+        venta = Venta.objects.create(
+            numero_venta='VTA-F001', cajero=self.cajero, turno=self.turno,
+            subtotal=10, total=10, metodo_pago='efectivo',
+            monto_recibido=10, cambio=0)
+        self.client.post(
+            reverse('core:turno_forzar_cierre', args=[self.turno.pk]))
+        self.client.post(
+            reverse('core:turno_eliminar', args=[self.turno.pk]))
+        self.assertFalse(Turno.objects.filter(pk=self.turno.pk).exists())
+        venta.refresh_from_db()
+        self.assertIsNone(venta.turno_id)
+        self.assertEqual(venta.total, 10)

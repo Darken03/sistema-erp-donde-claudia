@@ -51,9 +51,9 @@ class EmpleadoAdmin(admin.ModelAdmin):
 
 @admin.register(Turno)
 class TurnoAdmin(admin.ModelAdmin):
-    list_display = ['empleado', 'punto_venta', 'fecha_apertura', 'fecha_cierre', 'abierto', 'total_ventas', 'num_ventas']
+    list_display = ['empleado_display', 'punto_venta', 'fecha_apertura', 'fecha_cierre', 'abierto', 'total_ventas', 'num_ventas']
     list_filter = ['abierto', 'fecha_apertura']
-    search_fields = ['empleado__user__first_name']
+    search_fields = ['empleado__user__first_name', 'empleado_nombre']
 
 
 @admin.register(Deudor)
@@ -87,7 +87,7 @@ class DetalleVentaInline(admin.TabularInline):
 
 @admin.register(Venta)
 class VentaAdmin(admin.ModelAdmin):
-    list_display = ['numero_venta', 'cajero', 'turno', 'total', 'metodo_pago', 'monto_recibido', 'monto_transferencia', 'fecha_venta', 'cancelada']
+    list_display = ['numero_venta', 'cajero_display', 'turno', 'total', 'metodo_pago', 'monto_recibido', 'monto_transferencia', 'fecha_venta', 'cancelada']
     list_filter = ['metodo_pago', 'cancelada', 'fecha_venta']
     search_fields = ['numero_venta']
     inlines = [DetalleVentaInline]

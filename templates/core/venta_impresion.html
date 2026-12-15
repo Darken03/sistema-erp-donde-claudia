@@ -134,7 +134,7 @@
             <tr class="{% if forloop.counter|divisibleby:2 %}row-alt{% endif %}">
                 <td class="b">{{ v.numero_venta }}</td>
                 <td class="c">{{ v.fecha_venta|date:"H:i" }}</td>
-                <td>{{ v.cajero.get_full_name|default:v.cajero.username|default:"-"|truncatechars:22 }}</td>
+                <td>{{ v.cajero_display|default:"-"|truncatechars:22 }}</td>
                 <td class="c">
                     {% if v.metodo_pago == 'efectivo' %}<font class="pill pill-green">EFECTIVO</font>
                     {% elif v.metodo_pago == 'transferencia' %}<font class="pill pill-blue">TRANSF.</font>
@@ -173,7 +173,7 @@
         <tbody>
             {% for v in ventas %}
             <tr class="sale-head">
-                <td colspan="3">{{ v.numero_venta }} · {{ v.fecha_venta|date:"H:i" }} · {{ v.cajero.get_full_name|default:v.cajero.username|default:"-"|truncatechars:20 }}</td>
+                <td colspan="3">{{ v.numero_venta }} · {{ v.fecha_venta|date:"H:i" }} · {{ v.cajero_display|default:"-"|truncatechars:20 }}</td>
                 <td class="r">Total: ${{ v.total|floatformat:2 }}</td>
                 <td class="r">{{ v.num_items }} ítem(s)</td>
             </tr>

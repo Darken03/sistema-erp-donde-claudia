@@ -14,7 +14,7 @@
     <div class="card-body text-center py-5">
         <h4>{{ gasto.numero_gasto }}</h4>
         <p class="text-muted">{{ gasto.fecha_gasto|date:"d/m/Y H:i" }}</p>
-        <p>Cajero: {{ gasto.cajero.get_full_name|default:gasto.cajero.username }}</p>
+        <p>Cajero: {{ gasto.cajero_display }}</p>
         <p>Categoria: {{ gasto.get_categoria_display }}</p>
         <p class="fw-bold text-danger">Total: ${{ gasto.cantidad_total|floatformat:2 }}</p>
         {% if gasto.descripcion %}

@@ -1056,26 +1056,64 @@ def empleado_toggle_activo(request, pk):
 
 @requiere_admin
 def empleado_eliminar(request, pk):
+    """Borra al empleado aunque tenga registros.
+
+    Antes se desactivaba porque Venta/Gasto/Deuda/... apuntaban al usuario con
+    PROTECT y bloqueaban el borrado. Ahora cada registro guarda el nombre del
+    empleado en un campo de texto y su FK queda en NULL: el historial se
+    conserva con el nombre, sin relación con la persona borrada.
+    """
     empleado = get_object_or_404(Empleado, pk=pk)
     if request.method == 'POST':
-        nombre = str(empleado)
+        user = empleado.user
+        nombre = empleado.nombre_completo or str(empleado)
         try:
-            empleado.user.delete()
-            messages.success(request, f'Empleado {nombre} eliminado.')
-        except ProtectedError:
-            # Tiene ventas/gastos u otros registros: no se puede borrar,
-            # se desactiva para que no inicie sesión ni venda.
-            empleado.activo = False
-            empleado.save(update_fields=['activo'])
-            user = empleado.user
-            user.is_active = False
-            user.save(update_fields=['is_active'])
-            messages.warning(
+            with transaction.atomic():
+                # No dejar turnos abiertos huérfanos: se cierran primero.
+                for turno in Turno.objects.filter(empleado=empleado, abierto=True):
+                    turno.cerrar()
+
+                Turno.objects.filter(empleado=empleado).update(
+                    empleado=None, empleado_nombre=nombre)
+                Venta.objects.filter(cajero=user).update(
+                    cajero=None, cajero_nombre=nombre)
+                Gasto.objects.filter(cajero=user).update(
+                    cajero=None, cajero_nombre=nombre)
+                Deuda.objects.filter(registrada_por=user).update(
+                    registrada_por=None, registrada_por_nombre=nombre)
+                AbonoDeuda.objects.filter(registrada_por=user).update(
+                    registrada_por=None, registrada_por_nombre=nombre)
+                RetiroDonacion.objects.filter(beneficiario=user).update(
+                    beneficiario=None, beneficiario_nombre=nombre)
+                RetiroDonacion.objects.filter(registrado_por=user).update(
+                    registrado_por=None, registrado_por_nombre=nombre)
+                user.delete()
+            messages.success(
                 request,
-                f'{nombre} tiene movimientos registrados y no se puede eliminar: '
-                'se desactivó y ya no puede iniciar sesión.')
+                f'Empleado {nombre} eliminado. Sus ventas, turnos y demás '
+                'registros conservan su nombre.')
+        except ProtectedError:
+            messages.error(
+                request,
+                f'No se pudo eliminar a {nombre}: hay registros protegidos '
+                'adicionales. Revisa los permisos de esos registros.')
         return redirect('core:empleado_lista')
-    return render(request, 'core/empleado_confirmar_eliminar.html', {'empleado': empleado})
+
+    # Vista de confirmación: contar los registros que conservarán el nombre.
+    user = empleado.user
+    registros = (
+        Turno.objects.filter(empleado=empleado).count()
+        + Venta.objects.filter(cajero=user).count()
+        + Gasto.objects.filter(cajero=user).count()
+        + Deuda.objects.filter(registrada_por=user).count()
+        + AbonoDeuda.objects.filter(registrada_por=user).count()
+        + RetiroDonacion.objects.filter(
+            Q(beneficiario=user) | Q(registrado_por=user)).count()
+    )
+    return render(request, 'core/empleado_confirmar_eliminar.html', {
+        'empleado': empleado,
+        'registros_afectados': registros,
+    })
 
 
 # ============================================================
@@ -1403,8 +1441,9 @@ def venta_editar(request, pk):
 
         if venta.turno_id is None and venta.fecha_venta.date() == timezone.localdate():
             try:
-                turno = venta.cajero.empleado.turno_abierto
-            except Empleado.DoesNotExist:
+                turno = (venta.cajero.empleado.turno_abierto
+                         if venta.cajero_id else None)
+            except (Empleado.DoesNotExist, AttributeError):
                 turno = None
             if turno is not None:
                 venta.turno = turno
@@ -6746,11 +6785,15 @@ def _empleado_de(request):
 
 def _abonos_de_turno(turno):
     """Abonos cobrados en este turno (por FK turno o por el cajero mientras estuvo abierto)."""
-    q = Q(turno=turno) | (
-        Q(turno__isnull=True, registrada_por=turno.empleado.user,
-          fecha__gte=turno.fecha_apertura)
-        & (Q(fecha__lte=turno.fecha_cierre) if turno.fecha_cierre else Q())
-    )
+    q = Q(turno=turno)
+    # Si el empleado fue borrado, su FK quedó en NULL: solo se pueden usar
+    # los abonos vinculados directamente al turno.
+    if turno.empleado_id and turno.empleado:
+        q = q | (
+            Q(turno__isnull=True, registrada_por=turno.empleado.user,
+              fecha__gte=turno.fecha_apertura)
+            & (Q(fecha__lte=turno.fecha_cierre) if turno.fecha_cierre else Q())
+        )
     return AbonoDeuda.objects.filter(q).select_related(
         'deuda__deudor', 'registrada_por').order_by('-fecha')
 
@@ -6983,9 +7026,14 @@ def arqueo(request):
     })
 
 
+def _redirect_turnos(turno):
+    """Vuelta al historial del turno, even if its employee was deleted."""
+    if turno.empleado_id:
+        return redirect('core:empleado_turnos', pk=turno.empleado_id)
+    return redirect('core:arqueos_admin')
+
+
 @requiere_admin
-
-
 @require_POST
 def arqueo_confirmar(request, pk):
     """El admin confirma el arqueo declarado ELIGIENDO qué hacer con la
@@ -7001,7 +7049,7 @@ def arqueo_confirmar(request, pk):
     arqueo = getattr(turno, 'arqueo', None)
     if arqueo is None or arqueo.estado != 'declarado':
         messages.warning(request, 'Ese turno no tiene arqueo declarado.')
-        return redirect('core:empleado_turnos', pk=turno.empleado_id)
+        return _redirect_turnos(turno)
     decision = request.POST.get('decision', '')
     nota = (request.POST.get('decision_nota', '') or '').strip()
     validas = [c[0] for c in ArqueoTurno.DECISIONES if c[0]]
@@ -7022,7 +7070,9 @@ def arqueo_confirmar(request, pk):
         monto = -dif
         Gasto.objects.create(
             numero_gasto=Gasto.generar_numero(),
-            cajero=turno.empleado.user,
+            cajero=(turno.empleado.user
+                    if turno.empleado_id and turno.empleado else request.user),
+            cajero_nombre=turno.empleado_display,
             turno=turno,
             cantidad_efectivo=monto,
             cantidad_transferencia=Decimal('0'),
@@ -7046,7 +7096,7 @@ def arqueo_confirmar(request, pk):
         'Deudas cobradas (aparte): $%.2f (esperado $%.2f).'
         % (arqueo.get_decision_display(), dif,
            arqueo.contado_deudas, arqueo.esperado_deudas))
-    return redirect('core:empleado_turnos', pk=turno.empleado_id)
+    return _redirect_turnos(turno)
 
 
 @requiere_admin
@@ -7139,6 +7189,72 @@ def turno_cerrar(request, pk):
     return redirect('core:empleado_lista')
 
 
+@requiere_admin
+@require_POST
+def turno_forzar_cierre(request, pk):
+    """Cierra un turno aunque falten arqueo, conteos o decisiones del admin.
+
+    Es la salida para turnos abandonados (ej. una cajera que se fue sin
+    declarar nada). Se registra quién forzó el cierre y se dejan los
+    arqueos/conteos pendientes en un estado coherente, sin ajustar stock.
+    """
+    turno = get_object_or_404(Turno, pk=pk)
+    if not turno.abierto:
+        messages.warning(request, f'El turno #{turno.pk} ya estaba cerrado.')
+        return redirect('core:revisar_turno', pk=turno.pk)
+
+    motivo = f'Cierre forzado por {request.user.get_full_name() or request.user.username}'
+    with transaction.atomic():
+        arqueo = getattr(turno, 'arqueo', None)
+        if arqueo is not None and arqueo.estado == 'declarado':
+            arqueo.estado = 'confirmado'
+            if not arqueo.decision:
+                arqueo.decision = 'aceptar'
+            arqueo.confirmado_por = request.user
+            arqueo.confirmado_at = timezone.now()
+            arqueo.decision_nota = (arqueo.decision_nota or motivo)
+            arqueo.save()
+        for conteo in turno.conteos.filter(estado='abierto'):
+            conteo.estado = 'cerrado'
+            conteo.cerrado_por = request.user
+            conteo.fecha_cierre = timezone.now()
+            if not conteo.decision:
+                conteo.decision = 'aceptado'
+                conteo.decision_nota = motivo
+            conteo.save()
+        turno.cerrar()
+
+    messages.warning(
+        request,
+        f'Turno #{turno.pk} de {turno.empleado_display} cerrado de forma '
+        f'forzada. Ventas: {turno.num_ventas} - Total: ${turno.total_ventas}. '
+        'El cierre quedó registrado en arqueos y conteos.')
+    return _redirect_turnos(turno)
+
+
+@requiere_admin
+@require_POST
+def turno_eliminar(request, pk):
+    """Borra un turno ya cerrado. Ventas y gastos siguen en el historial
+    (su FK turno queda en NULL); se van con él el arqueo y los conteos."""
+    turno = get_object_or_404(Turno, pk=pk)
+    if turno.abierto:
+        messages.error(
+            request,
+            'No se puede eliminar un turno abierto: ciérralo primero '
+            '(puedes usar «Forzar cierre»).')
+        return redirect('core:revisar_turno', pk=turno.pk)
+
+    nombre = turno.empleado_display
+    destino = _redirect_turnos(turno)
+    turno.delete()
+    messages.success(
+        request,
+        f'Turno #{pk} de {nombre} eliminado. Sus ventas y gastos '
+        'permanecen en el historial sin turno asociado.')
+    return destino
+
+
 def _conteo_permitido(request, conteo):
     """El conteo lo ve el dueño del turno o un admin."""
     try:
@@ -7146,6 +7262,9 @@ def _conteo_permitido(request, conteo):
             return True
     except PerfilUsuario.DoesNotExist:
         return True
+    # Si el empleado fue borrado, solo un admin puede ver el conteo.
+    if not conteo.turno.empleado_id or not conteo.turno.empleado:
+        return False
     return conteo.turno.empleado.user_id == request.user.id
 
 
@@ -7500,6 +7619,7 @@ def revisar_turno(request, pk):
     return render(request, 'core/revisar_turno.html', {
         'turno': turno,
         'empleado': turno.empleado,
+        'empleado_display': turno.empleado_display,
         'resumen': resumen,
         'arqueo': arqueo,
         'abonos_turno': abonos_turno,

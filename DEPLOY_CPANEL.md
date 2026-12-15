@@ -1,0 +1,56 @@
+# Despliegue en CPanel (CloudLinux + Passenger + LiteSpeed)
+
+## Por qué se veían vistas desactualizadas
+
+1. **HTML en caché / bfcache.** Solo algunas vistas tenían `@never_cache`. Al volver
+   atrás, el navegador restauraba la página anterior con datos viejos. Ahora
+   `core.middleware.NoCacheHTMLMiddleware` envía `no-store` en **todas** las
+   respuestas HTML.
+2. **Passenger servía código en memoria.** Después de subir `.py` o plantillas,
+   los workers siguen con la versión anterior hasta que se reinician.
+3. **CSS/JS cacheados.** Los archivos estáticos no tenían versión. Ahora llevan
+   `?v={{ STATIC_VERSION }}`.
+
+El **modo offline no estaba activando el problema**: vive solo en el POS
+(`bizm_offline_queue_v1`, `bizm_products_cache_v1`) y en el flujo de conteo ciego
+del POS. No hay service worker global. Se deja intacto; lo único nuevo es que
+el HTML ya no se guarda en caché.
+
+## Pasos en el servidor (después de subir los archivos)
+
+Desde el terminal de CPanel, en la carpeta de la app:
+
+```bash
+python manage.py check
+python manage.py migrate
+python manage.py collectstatic --noinput
+python manage.py touch_restart     # equivale a: touch tmp/restart.txt
+```
+
+Cada vez que subas **CSS/JS/imágenes nuevos**, sube el valor de
+`STATIC_VERSION` en `system_erp/settings.py` (por ejemplo `20261215-2`) y vuelve
+a correr `collectstatic` + `touch_restart`. Si no cambias ese valor, el
+navegador puede seguir pidiendo la copia antigua.
+
+Si tras el despliegue sigues viendo datos viejos, haz **Ctrl+F5** una sola vez
+para descartar la caché local del navegador.
+
+## Turnos: cierre forzado y borrado
+
+En `Arqueos → Revisar turno` (`/turnos/<id>/revisar/`) hay dos acciones nuevas:
+
+- **Forzar cierre**: cierra el turno aunque falten arqueo, conteos o decisiones.
+  Marca el arqueo declarado como confirmado y cierra los conteos abiertos
+  (`aceptado`, sin ajustar inventario), dejando constancia de quién forzó.
+- **Eliminar turno** (solo cuando ya está cerrado): borra el turno con su arqueo
+  y conteos. Las ventas y gastos siguen en el historial con `turno = NULL`.
+
+## Borrar un empleado con registros
+
+`Empleados → Eliminar` ahora **sí borra** al empleado y a su usuario aunque
+tenga ventas, turnos, gastos, deudas, abonos o donaciones. Antes de borrar,
+cada registro guarda el nombre del empleado en un campo `*_nombre` y su FK
+queda en `NULL`. Por eso el historial sigue mostrando el nombre.
+
+La migración `0035_empleado_borrado_snapshot_nombre` hace lo mismo con los
+registros que ya existían antes del cambio.

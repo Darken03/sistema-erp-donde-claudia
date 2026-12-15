@@ -19,8 +19,17 @@
         <p class="text-muted">{{ empleado.user.username }}</p>
         <div class="alert alert-danger">
             <i class="bi bi-exclamation-circle me-2"></i>
-            Estas seguro que deseas eliminar este empleado? Esta accion no se puede deshacer.
-            <span class="d-block mt-1">Si tiene ventas u otros registros, en vez de borrarse se <strong>desactivará</strong> y ya no podrá iniciar sesión.</span>
+            Estás seguro que deseas eliminar este empleado? Esta acción no se puede deshacer.
+            <span class="d-block mt-2">
+                El empleado se borra <strong>aunque tenga registros</strong>.
+                {% if registros_afectados %}
+                Sus <strong>{{ registros_afectados }}</strong> registro(s) (ventas, turnos, gastos, deudas, abonos y donaciones)
+                {% else %}
+                Sus registros
+                {% endif %}
+                conservarán el nombre <strong>{{ empleado.user.get_full_name|default:empleado.user.username }}</strong>
+                en vez de la relación con la persona; ya no aparecerá como empleado activo.
+            </span>
         </div>
         <form method="post">
             {% csrf_token %}

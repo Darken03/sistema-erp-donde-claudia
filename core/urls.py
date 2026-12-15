@@ -36,6 +36,8 @@ urlpatterns = [
     # Turnos (solo admin)
     path('turnos/<int:pk>/abrir/', views.turno_abrir, name='turno_abrir'),
     path('turnos/<int:pk>/cerrar/', views.turno_cerrar, name='turno_cerrar'),
+    path('turnos/<int:pk>/forzar-cierre/', views.turno_forzar_cierre, name='turno_forzar_cierre'),
+    path('turnos/<int:pk>/eliminar/', views.turno_eliminar, name='turno_eliminar'),
     # Ventas (solo admin)
     path('ventas/', views.venta_lista, name='venta_lista'),
     path('ventas/crear/', views.venta_crear, name='venta_crear'),

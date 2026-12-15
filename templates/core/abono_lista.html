@@ -196,7 +196,7 @@
                         </td>
                         <td class="text-end fw-bold text-success mono">${{ a.monto|floatformat:2 }}</td>
                         <td><small>{{ a.nota|default:'-' }}</small></td>
-                        <td><small>{{ a.registrada_por.get_full_name|default:a.registrada_por.username }}</small></td>
+                        <td><small>{{ a.registrada_por_display }}</small></td>
                     </tr>
                     {% empty %}
                     <tr>

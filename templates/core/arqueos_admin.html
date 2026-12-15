@@ -29,7 +29,7 @@
                 <tbody>
                     {% for p in pendientes %}
                     <tr>
-                        <td><strong>{{ p.turno.empleado }}</strong></td>
+                        <td><strong>{{ p.turno.empleado_display }}</strong></td>
                         <td class="text-muted small">{{ p.turno.fecha_apertura|date:"d/m H:i" }}</td>
                         <td class="text-center">{{ p.resumen.num_ventas }}</td>
                         <td class="text-end mono fw-bold">${{ p.resumen.total_ventas|floatformat:2 }}</td>
@@ -206,7 +206,7 @@
                 <tbody>
                     {% for t in historial %}
                     <tr>
-                        <td><strong>{{ t.empleado }}</strong></td>
+                        <td><strong>{{ t.empleado_display }}</strong></td>
                         <td class="text-muted small">{{ t.fecha_cierre|date:"d/m H:i"|default:"—" }}</td>
                         <td>
                             {% if t.arqueo %}

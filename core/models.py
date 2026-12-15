@@ -8,6 +8,20 @@ from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
 
+def nombre_usuario(user):
+    """Nombre legible de un usuario (el que se guarda como foto histórica).
+
+    Se usa al borrar un empleado: los registros dejan de apuntar a la persona
+    pero conservan su nombre en un campo de texto.
+    """
+    if user is None:
+        return ''
+    try:
+        return (user.get_full_name() or user.username or '').strip()
+    except Exception:
+        return ''
+
+
 def fmt_cantidad_unidad(valor, unidad_medida):
     """Formato de cantidades segun unidad (igual que el IPB).
 
@@ -119,6 +133,11 @@ class Empleado(models.Model):
         return self.user.get_full_name() or self.user.username
 
     @property
+    def nombre_completo(self):
+        """Nombre del empleado (alias estable para las vistas)."""
+        return nombre_usuario(self.user)
+
+    @property
     def turno_abierto(self):
         return self.turnos.filter(abierto=True).first()
 
@@ -128,7 +147,12 @@ class Empleado(models.Model):
 
 
 class Turno(models.Model):
-    empleado = models.ForeignKey(Empleado, on_delete=models.CASCADE, related_name='turnos')
+    # El turno sobrevive al empleado: al borrarlo se guarda su nombre aquí y
+    # la FK queda en NULL (el historial no se pierde).
+    empleado = models.ForeignKey(
+        Empleado, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='turnos')
+    empleado_nombre = models.CharField(max_length=255, blank=True, default='')
     # Spec multi-POS §5: un POS por turno. Nullable (historia previa).
     punto_venta = models.ForeignKey(
         'PuntoVenta', on_delete=models.SET_NULL,
@@ -144,9 +168,17 @@ class Turno(models.Model):
         verbose_name_plural = 'Turnos'
         ordering = ['-fecha_apertura']
 
+    @property
+    def empleado_display(self):
+        """Empleado del turno, even after the employee has been deleted."""
+        if self.empleado_id and self.empleado:
+            return str(self.empleado)
+        return self.empleado_nombre or 'Empleado eliminado'
+
     def __str__(self):
         estado = 'Abierto' if self.abierto else 'Cerrado'
-        return f"Turno {self.empleado} - {self.fecha_apertura.strftime('%d/%m/%Y')} ({estado})"
+        return (f"Turno {self.empleado_display} - "
+                f"{self.fecha_apertura.strftime('%d/%m/%Y')} ({estado})")
 
     def cerrar(self):
         from django.utils import timezone
@@ -445,7 +477,12 @@ class Venta(models.Model):
         ('mixto', 'Mixto'),
     ]
     numero_venta = models.CharField(max_length=20, unique=True)
-    cajero = models.ForeignKey(User, on_delete=models.PROTECT, related_name='ventas')
+    # Foto del nombre: al borrar el cajero la FK se anula pero la venta sigue
+    # identificando quién la hizo. Antes era PROTECT y bloqueaba el borrado.
+    cajero = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ventas')
+    cajero_nombre = models.CharField(max_length=255, blank=True, default='')
     turno = models.ForeignKey(Turno, on_delete=models.SET_NULL, null=True, blank=True, related_name='ventas')
     # Spec multi-POS §5 (trazabilidad): POS donde se vendió. Nullable
     # (historia previa y modos sin POS). Task 5 filtra IPB/ventas por aquí.
@@ -470,6 +507,13 @@ class Venta(models.Model):
 
     def __str__(self):
         return f"Venta #{self.numero_venta}"
+
+    @property
+    def cajero_display(self):
+        """Nombre del cajero, aunque su usuario haya sido borrado."""
+        if self.cajero_id and self.cajero:
+            return nombre_usuario(self.cajero)
+        return self.cajero_nombre or 'Cajero eliminado'
 
     @classmethod
     def generar_numero(cls):
@@ -524,7 +568,10 @@ class Gasto(models.Model):
         ('otro', 'Otro'),
     ]
     numero_gasto = models.CharField(max_length=20, unique=True)
-    cajero = models.ForeignKey(User, on_delete=models.PROTECT, related_name='gastos')
+    cajero = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='gastos')
+    cajero_nombre = models.CharField(max_length=255, blank=True, default='')
     turno = models.ForeignKey(Turno, on_delete=models.SET_NULL, null=True, blank=True, related_name='gastos')
     cantidad_efectivo = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     cantidad_transferencia = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -539,6 +586,12 @@ class Gasto(models.Model):
 
     def __str__(self):
         return f"Gasto #{self.numero_gasto}"
+
+    @property
+    def cajero_display(self):
+        if self.cajero_id and self.cajero:
+            return nombre_usuario(self.cajero)
+        return self.cajero_nombre or 'Cajero eliminado'
 
     @property
     def cantidad_total(self):
@@ -633,8 +686,14 @@ class RetiroDonacion(models.Model):
     numero_retiro = models.CharField(max_length=20, unique=True)
     producto = models.ForeignKey(Producto, on_delete=models.PROTECT, related_name='retiros_donacion')
     cantidad = models.DecimalField(max_digits=12, decimal_places=3, default=0)
-    beneficiario = models.ForeignKey(User, on_delete=models.PROTECT, related_name='retiros_donacion')
-    registrado_por = models.ForeignKey(User, on_delete=models.PROTECT, related_name='retiros_registrados')
+    beneficiario = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='retiros_donacion')
+    registrado_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='retiros_registrados')
+    beneficiario_nombre = models.CharField(max_length=255, blank=True, default='')
+    registrado_por_nombre = models.CharField(max_length=255, blank=True, default='')
     motivo = models.CharField(max_length=255, blank=True, null=True)
     fecha_retiro = models.DateTimeField(auto_now_add=True)
 
@@ -643,8 +702,15 @@ class RetiroDonacion(models.Model):
         verbose_name_plural = 'Retiros por Donación'
         ordering = ['-fecha_retiro']
 
+    @property
+    def beneficiario_display(self):
+        if self.beneficiario_id and self.beneficiario:
+            return nombre_usuario(self.beneficiario)
+        return self.beneficiario_nombre or 'Sin especificar'
+
     def __str__(self):
-        return f"Retiro #{self.numero_retiro} - {self.producto.nombre} ({self.beneficiario.get_full_name() or self.beneficiario.username})"
+        return (f"Retiro #{self.numero_retiro} - {self.producto.nombre} "
+                f"({self.beneficiario_display})")
 
     @property
     def valor(self):
@@ -900,12 +966,21 @@ class Deuda(models.Model):
     motivo = models.CharField(max_length=255, blank=True, default='')
     fecha_pago = models.DateField(null=True, blank=True)
     fecha_registro = models.DateTimeField(auto_now_add=True)
-    registrada_por = models.ForeignKey(User, on_delete=models.PROTECT, related_name='deudas_registradas')
+    registrada_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='deudas_registradas')
+    registrada_por_nombre = models.CharField(max_length=255, blank=True, default='')
 
     class Meta:
         verbose_name = 'Deuda'
         verbose_name_plural = 'Deudas'
         ordering = ['-fecha_registro']
+
+    @property
+    def registrada_por_display(self):
+        if self.registrada_por_id and self.registrada_por:
+            return nombre_usuario(self.registrada_por)
+        return self.registrada_por_nombre or 'Sin especificar'
 
     def __str__(self):
         estado = 'PAGADA' if self.esta_pagada else 'PENDIENTE'
@@ -973,12 +1048,21 @@ class AbonoDeuda(models.Model):
     metodo = models.CharField(max_length=15, choices=METODO_CHOICES, default='efectivo')
     nota = models.CharField(max_length=255, blank=True, default='')
     fecha = models.DateTimeField(auto_now_add=True)
-    registrada_por = models.ForeignKey(User, on_delete=models.PROTECT, related_name='abonos_deuda')
+    registrada_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='abonos_deuda')
+    registrada_por_nombre = models.CharField(max_length=255, blank=True, default='')
 
     class Meta:
         verbose_name = 'Abono de Deuda'
         verbose_name_plural = 'Abonos de Deudas'
         ordering = ['-fecha']
+
+    @property
+    def registrada_por_display(self):
+        if self.registrada_por_id and self.registrada_por:
+            return nombre_usuario(self.registrada_por)
+        return self.registrada_por_nombre or 'Sin especificar'
 
     def __str__(self):
         return f"Abono ${self.monto} a {self.deuda.numero_deuda}"

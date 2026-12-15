@@ -95,7 +95,7 @@
                     <tr>
                         <td><small class="fw-bold">{{ g.numero_gasto }}</small></td>
                         <td>{{ g.fecha_gasto|date:"d/m/Y H:i" }}</td>
-                        <td>{{ g.cajero.get_full_name|default:g.cajero.username }}</td>
+                        <td>{{ g.cajero_display }}</td>
                         <td><span class="badge bg-warning text-dark">{{ g.get_categoria_display }}</span></td>
                         <td>{% if g.descripcion %}{{ g.descripcion }}{% else %}<span class="text-muted">-</span>{% endif %}</td>
                         <td class="text-end">{% if g.cantidad_efectivo > 0 %}${{ g.cantidad_efectivo|floatformat:2 }}{% else %}$0.00{% endif %}</td>

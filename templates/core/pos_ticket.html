@@ -40,7 +40,7 @@
     <div class="divider"></div>
     <p><strong>Venta:</strong> {{ venta.numero_venta }}</p>
     <p><strong>Fecha:</strong> {{ venta.fecha_venta|date:"d/m/Y H:i" }}</p>
-    <p><strong>Cajero:</strong> {{ venta.cajero.get_full_name|default:venta.cajero.username }}</p>
+    <p><strong>Cajero:</strong> {{ venta.cajero_display }}</p>
     <p><strong>Pago:</strong> {{ venta.get_metodo_pago_display }}</p>
     {% if venta.metodo_pago == 'mixto' %}
     <p style="font-size:11px;">  Efectivo: {{ TIENDA.simbolo|default:"$" }}{{ venta.monto_recibido|floatformat:0 }}</p>

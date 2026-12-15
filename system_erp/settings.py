@@ -79,6 +79,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Fuerza HTML fresco en CPanel (evita bfcache/caché con datos antiguos).
+    'core.middleware.NoCacheHTMLMiddleware',
 ]
 
 ROOT_URLCONF = 'system_erp.urls'
@@ -94,6 +96,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.views.configuracion_tienda',
+                'core.context_processors.static_version',
             ],
         },
     },
@@ -200,6 +203,10 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+
+# Sube este valor cada vez que cambies CSS/JS/imágenes y vuelvas a correr
+# collectstatic. Es el cache-buster de los archivos estáticos en CPanel.
+STATIC_VERSION = '20261215-1'
 
 # Carpeta destino de `collectstatic` (mapeo /static/ en PythonAnywhere).
 STATIC_ROOT = BASE_DIR / 'staticfiles'

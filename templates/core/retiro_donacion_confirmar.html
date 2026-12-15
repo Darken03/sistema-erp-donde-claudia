@@ -17,7 +17,7 @@
                         <strong>No. Retiro:</strong> {{ retiro.numero_retiro }}<br>
                         <strong>Producto:</strong> {{ retiro.producto.nombre }}<br>
                         <strong>Cantidad:</strong> {{ retiro.cantidad }}<br>
-                        <strong>Beneficiario:</strong> {{ retiro.beneficiario.get_full_name|default:retiro.beneficiario.username }}<br>
+                        <strong>Beneficiario:</strong> {{ retiro.beneficiario_display }}<br>
                         <strong>Fecha:</strong> {{ retiro.fecha_retiro|date:"d/m/Y H:i" }}
                     </div>
                     <p class="text-danger small"><i class="bi bi-info-circle me-1"></i>Se restaurará el stock del producto.</p>
