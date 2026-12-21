@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+from decimal import Decimal
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -68,7 +69,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'core',
+    'core.apps.CoreConfig',
 ]
 
 MIDDLEWARE = [
@@ -196,6 +197,12 @@ TIME_ZONE = 'America/Havana'
 USE_I18N = True
 
 USE_TZ = True
+
+
+# Bono para cajeras: 1% de las ventas del día cuando superan el umbral.
+BONO_VENTAS_UMBRAL = Decimal(os.environ.get('BONO_VENTAS_UMBRAL', '200000'))
+BONO_VENTAS_PORCENTAJE = Decimal(
+    os.environ.get('BONO_VENTAS_PORCENTAJE', '0.01'))
 
 
 # Static files (CSS, JavaScript, Images)

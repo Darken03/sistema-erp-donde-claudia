@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+
+{% block title %}Ganancias - BizMaster{% endblock %}
+{% block topbar_text %}Ganancias{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h2 class="mb-0"><i class="bi bi-graph-up-arrow me-2"></i>Ganancias diarias</h2>
+    <div class="d-flex gap-2 flex-wrap">
+        <form method="post" action="{% url 'core:ganancias_actualizar' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="todo" value="1">
+            <button type="submit" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-arrow-clockwise me-1"></i> Actualizar últimos 30 días
+            </button>
+        </form>
+        <form method="post" action="{% url 'core:ganancias_actualizar' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="fecha" value="{{ hoy|date:'Y-m-d' }}">
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i> Actualizar hoy
+            </button>
+        </form>
+    </div>
+</div>
+
+<form method="get" class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-3 d-flex align-items-end gap-3 flex-wrap">
+        <div>
+            <label class="form-label small mb-1">Desde</label>
+            <input type="date" name="desde" class="form-control form-control-sm" value="{{ desde|date:'Y-m-d' }}">
+        </div>
+        <div>
+            <label class="form-label small mb-1">Hasta</label>
+            <input type="date" name="hasta" class="form-control form-control-sm" value="{{ hasta|date:'Y-m-d' }}">
+        </div>
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Filtrar</button>
+    </div>
+</form>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Ventas del periodo</h6>
+        <h3 class="mb-0 mono">${{ resumen.total|default:0|floatformat:2 }}</h3>
+        <small class="text-muted">{{ resumen.ventas|default:0 }} venta(s)</small>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Ganancia bruta</h6>
+        <h3 class="mb-0 mono">${{ resumen.bruta|default:0|floatformat:2 }}</h3>
+        <small class="text-muted">Costo: ${{ resumen.costo|default:0|floatformat:2 }}</small>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Ganancia neta</h6>
+        <h3 class="mb-0 mono text-success">${{ resumen.neta|default:0|floatformat:2 }}</h3>
+        <small class="text-muted">Gastos: ${{ resumen.gastos|default:0|floatformat:2 }}</small>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Bonos pagados</h6>
+        <h3 class="mb-0 mono">${{ resumen.bonos|default:0|floatformat:2 }}</h3>
+        <small class="text-muted">{{ porcentaje|floatformat:0 }}% sobre ventas &gt; ${{ umbral|floatformat:0 }}</small>
+    </div></div></div>
+</div>
+
+<h5 class="mb-3"><i class="bi bi-calendar3 me-1"></i> Detalle por día</h5>
+<div class="card border-0 shadow-sm mb-4">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr>
+                <th>Fecha</th><th class="text-end">Ventas</th><th class="text-end">#</th>
+                <th class="text-end">Efectivo</th><th class="text-end">Transferencia</th>
+                <th class="text-end">Costo</th><th class="text-end">Bruta</th>
+                <th class="text-end">Gastos</th><th class="text-end">Neta</th>
+                <th class="text-end">Margen</th><th class="text-end">Bono</th><th></th>
+            </tr></thead>
+            <tbody>
+            {% for r in registros %}
+                <tr>
+                    <td><a href="{% url 'core:ganancia_detalle' r.fecha|date:'Y-m-d' %}">{{ r.fecha|date:'d/m/Y' }}</a></td>
+                    <td class="text-end mono">${{ r.total_ventas|floatformat:2 }}</td>
+                    <td class="text-end">{{ r.num_ventas }}</td>
+                    <td class="text-end mono">${{ r.efectivo|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ r.transferencia|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ r.costo_ventas|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ r.ganancia_bruta|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ r.gastos|floatformat:2 }}</td>
+                    <td class="text-end mono fw-bold text-success">${{ r.ganancia_neta|floatformat:2 }}</td>
+                    <td class="text-end mono">{{ r.margen_porcentaje|floatformat:1 }}%</td>
+                    <td class="text-end mono {% if r.bono_total > 0 %}text-warning fw-bold{% endif %}">${{ r.bono_total|floatformat:2 }}</td>
+                    <td><a href="{% url 'core:ganancia_detalle' r.fecha|date:'Y-m-d' %}" class="btn btn-sm btn-outline-secondary">Ver</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="12" class="text-center text-muted py-4">Sin registros. Pulsa «Actualizar» para generarlos.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<h5 class="mb-3"><i class="bi bi-gift me-1"></i> Estudio del bono por cajera</h5>
+<div class="alert alert-info">
+    Si una cajera vende <strong>más de ${{ umbral|floatformat:0 }}</strong> en un día,
+    recibe un <strong>{{ porcentaje|floatformat:0 }}%</strong> del total de sus ventas de ese día.
+    Ejemplo: ${{ umbral|floatformat:0 }} + → 1% sobre todo lo vendido.
+</div>
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr>
+                <th>Fecha</th><th>Cajera</th><th class="text-end">Sus ventas</th>
+                <th class="text-end">Umbral</th><th class="text-end">Bono</th><th>Estado</th>
+            </tr></thead>
+            <tbody>
+            {% for b in bonos %}
+                <tr>
+                    <td>{{ b.fecha|date:'d/m/Y' }}</td>
+                    <td>{{ b.empleado_nombre }}</td>
+                    <td class="text-end mono">${{ b.total_ventas|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ b.umbral|floatformat:2 }}</td>
+                    <td class="text-end mono {% if b.bono > 0 %}text-warning fw-bold{% endif %}">${{ b.bono|floatformat:2 }}</td>
+                    <td>{% if b.bono > 0 %}<span class="badge bg-success">Bono ganado</span>{% else %}<span class="badge bg-secondary">No aplica</span>{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">Sin bonos en el periodo.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

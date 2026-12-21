@@ -179,7 +179,7 @@
                             </span>
                         </td>
                         <td><small>{{ ajuste.descripcion|default:"Ajuste" }}</small></td>
-                        <td><small>{{ ajuste.usuario.username }}</small></td>
+                        <td><small>{% if ajuste.usuario %}{{ ajuste.usuario.username }}{% else %}Sistema{% endif %}</small></td>
                     </tr>
                     {% empty %}
                     <tr>

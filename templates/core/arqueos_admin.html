@@ -38,6 +38,7 @@
                                 {% if p.arqueo.estado == 'declarado' %}<span class="badge bg-warning">Declarado</span>
                                 {% elif p.arqueo.estado == 'confirmado' %}<span class="badge bg-success">Confirmado</span>
                                 {% else %}<span class="badge bg-secondary">En curso</span>{% endif %}
+                                {% if p.arqueo.desincronizado %}<span class="badge bg-danger" title="El turno cambió después del arqueo">Desincronizado</span>{% endif %}
                             {% else %}<span class="text-muted">Sin iniciar</span>{% endif %}
                         </td>
                         <td class="text-end mono">

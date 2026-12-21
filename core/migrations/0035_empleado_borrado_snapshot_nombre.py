@@ -6,8 +6,13 @@ from django.db import migrations, models
 
 
 def _nombre(user):
-    return ((user.get_full_name() or user.username or '').strip()
-            if user else '')
+    """Nombre del usuario desde CAMPOS (los modelos históricos no tienen métodos)."""
+    if not user:
+        return ''
+    completo = ' '.join(
+        parte for parte in (user.first_name, user.last_name) if parte
+    ).strip()
+    return completo or user.username or ''
 
 
 def backfill_nombres(apps, schema_editor):

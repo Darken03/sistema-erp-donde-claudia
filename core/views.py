@@ -1,6 +1,7 @@
 import json
 from decimal import Decimal
-from django.shortcuts import render, get_object_or_404, redirect
+from django.shortcuts import render, get_object_or_404, redirect, Http404
+from django.conf import settings
 from django.http import JsonResponse, HttpResponse
 from django.db.models import Sum, Count, F, Q, ProtectedError, Case, When, DecimalField
 from django.contrib.auth import authenticate, login, logout
@@ -12,7 +13,7 @@ from django.db import transaction, IntegrityError
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from django.utils import timezone
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from django.template.loader import render_to_string
 try:
     from xhtml2pdf import pisa
@@ -23,6 +24,7 @@ from .models import (
     Producto, Categoria, Venta, DetalleVenta, PerfilUsuario, Empleado, Turno, Gasto, EntradaProducto, RetiroDonacion, InventarioDiario, MovimientoInventario, Deuda, Deudor, AbonoDeuda, MostradorEstado,
     fmt_cantidad_unidad, ArqueoTurno, ConteoCiego, ConteoCiegoLinea,
     DENOMINACIONES_CUP, DENOMINACIONES_CUP_VALOR,
+    GananciaDiaria, BonoCajeraDiario,
     ALMACEN_PROVEEDOR, almacen_proveedor_nombre, Almacen, ConfiguracionTienda,
     get_almacen_unico, AlmacenStock, AlmacenEntrada, AlmacenTraslado, AlmacenMovimiento,
     PuntoVenta,
@@ -31,22 +33,23 @@ from .forms import (
     ProductoForm, CategoriaForm, EmpleadoForm, PresentacionFormSet,
     AlmacenForm, ConfigTiendaForm, ConfigAparienciaForm, ConfigRegionalForm,
 )
+from .fechas import rango_fecha_local as _rango_fecha_local
+from .ganancias import calcular_dia, calcular_rango
+from .arqueos import (
+    abonos_de_turno as _abonos_de_turno,
+    resumen_turno as _resumen_turno,
+    diferencias_arqueo,
+    sincronizar_esperado,
+    valores_esperado,
+)
 
 
 def ahora_servidor():
     return datetime.now()
 
 
-def _rango_fecha_local(fecha):
-    """Rango [inicio, fin] consciente de zona horaria para un día local.
-
-    Evita DATE(campo) en SQL: en MySQL ese valor se calcula en UTC y no
-    coincide con la fecha local de La Habana. Django convierte los datetimes
-    conscientes a UTC al consultar.
-    """
-    inicio = timezone.make_aware(datetime.combine(fecha, datetime.min.time()))
-    fin = timezone.make_aware(datetime.combine(fecha, datetime.max.time()))
-    return inicio, fin
+# _rango_fecha_local se importa de core.fechas (se usa también desde
+# ganancias y el corrector de IPB). El alias se mantiene por compatibilidad.
 
 
 # El sistema empezó a operar el 22/09/2026: no existe IPB anterior.
@@ -2833,6 +2836,17 @@ def _sincronizar_inventario_dia(fecha):
             )
             continue
 
+        # Reanclar CUALQUIER día abierto con stock negativo (antes solo hoy).
+        # Un inicial negativo arrastrado hace que el IPB muestre una existencia
+        # falsa (ej. -7 cuando hay 7). El historial cerrado no se toca aquí;
+        # para eso está el comando reparar_ipb_negativos.
+        ini_actual = _dec(inventario.stock_inicial)
+        final_actual = (ini_actual + _dec(entradas) - _dec(ventas)
+                        - _dec(donaciones) - _dec(salidas_deuda))
+        if ini_actual < 0 or final_actual < 0:
+            from .ipb_utils import stock_inicial_desde_vivo
+            inventario.stock_inicial = stock_inicial_desde_vivo(producto, fecha)
+
         # Día pasado: inicial congelado, solo movimientos + recalcular final.
         if fecha < hoy:
             inventario.entradas = entradas
@@ -2840,19 +2854,6 @@ def _sincronizar_inventario_dia(fecha):
             inventario.calcular(donaciones=donaciones, salidas_deuda=salidas_deuda)
             inventario.save()
             continue
-
-        # Hoy: reanclar al stock vivo si el inicial heredado está corrupto.
-        # Un stock_inicial/final negativo arrastrado de días anteriores hace
-        # que el IPB muestre una existencia falsa (ej. -15 cuando el producto
-        # tiene 15). Solo se corrige HOY: el historial cerrado no se toca.
-        if fecha == hoy:
-            ini_actual = _dec(inventario.stock_inicial)
-            final_actual = (ini_actual + _dec(entradas) - _dec(ventas)
-                            - _dec(donaciones) - _dec(salidas_deuda))
-            if ini_actual < 0 or final_actual < 0:
-                inventario.stock_inicial = (
-                    _dec(producto.stock) - _dec(entradas) + _dec(ventas)
-                    + _dec(donaciones) + _dec(salidas_deuda))
 
         # Hoy: congelar inicial en el primer valor válido.
         if inventario.stock_inicial == 0 and inv_anterior is not None:
@@ -6783,61 +6784,8 @@ def _empleado_de(request):
         return None
 
 
-def _abonos_de_turno(turno):
-    """Abonos cobrados en este turno (por FK turno o por el cajero mientras estuvo abierto)."""
-    q = Q(turno=turno)
-    # Si el empleado fue borrado, su FK quedó en NULL: solo se pueden usar
-    # los abonos vinculados directamente al turno.
-    if turno.empleado_id and turno.empleado:
-        q = q | (
-            Q(turno__isnull=True, registrada_por=turno.empleado.user,
-              fecha__gte=turno.fecha_apertura)
-            & (Q(fecha__lte=turno.fecha_cierre) if turno.fecha_cierre else Q())
-        )
-    return AbonoDeuda.objects.filter(q).select_related(
-        'deuda__deudor', 'registrada_por').order_by('-fecha')
-
-
-def _resumen_turno(turno):
-    """Esperado del turno por método (ventas − gastos del turno) y deudas cobradas aparte.
-
-    Efectivo esperado = Σ monto_recibido − Σ cambio − gastos en efectivo.
-    Transferencia esperada = Σ monto_transferencia − gastos por transferencia.
-    Deudas cobradas = Σ abonos del turno (siempre aparte de las ventas).
-    """
-    agg = turno.ventas.filter(cancelada=False).aggregate(
-        ef=Sum('monto_recibido'), tr=Sum('monto_transferencia'),
-        cb=Sum('cambio'), tot=Sum('total'), n=Count('id'),
-    )
-    ef = (agg['ef'] or Decimal('0')) - (agg['cb'] or Decimal('0'))
-    tr = agg['tr'] or Decimal('0')
-    gagg = turno.gastos.aggregate(
-        ef=Sum('cantidad_efectivo'), tr=Sum('cantidad_transferencia'))
-    gef = gagg['ef'] or Decimal('0')
-    gtr = gagg['tr'] or Decimal('0')
-    ab_agg = _abonos_de_turno(turno).aggregate(
-        tot=Sum('monto'),
-        ef=Sum('monto', filter=Q(metodo='efectivo')),
-        tr=Sum('monto', filter=Q(metodo='transferencia')),
-        n=Count('id'),
-    )
-    ab_ef = ab_agg['ef'] or Decimal('0')
-    ab_tr = ab_agg['tr'] or Decimal('0')
-    ab_tot = ab_agg['tot'] or Decimal('0')
-    return {
-        'num_ventas': agg['n'] or 0,
-        'total_ventas': agg['tot'] or Decimal('0'),
-        'ventas_efectivo': ef,
-        'ventas_transferencia': tr,
-        'gastos_efectivo': gef,
-        'gastos_transferencia': gtr,
-        'esperado_efectivo': ef - gef,
-        'esperado_transferencia': tr - gtr,
-        'deudas_cobradas': ab_tot,
-        'deudas_efectivo': ab_ef,
-        'deudas_transferencia': ab_tr,
-        'num_deudas_cobradas': ab_agg['n'] or 0,
-    }
+# _abonos_de_turno y _resumen_turno viven en core.arqueos (se importan arriba)
+# para que el cálculo del esperado sea compartido por vistas, arqueo y auditoría.
 
 
 @login_required
@@ -7035,6 +6983,41 @@ def _redirect_turnos(turno):
 
 @requiere_admin
 @require_POST
+def arqueo_sincronizar(request, pk):
+    """Actualiza la foto del esperado con los datos actuales del turno.
+
+    Sirve para arreglos históricos (turnos cerrados antes de este control):
+    se ve la diferencia y se aprueba explícitamente el recálculo.
+    """
+    turno = get_object_or_404(Turno, pk=pk)
+    arqueo = getattr(turno, 'arqueo', None)
+    if arqueo is None:
+        messages.warning(request, 'Ese turno no tiene arqueo.')
+        return redirect('core:revisar_turno', pk=turno.pk)
+
+    diffs = diferencias_arqueo(turno)
+    if not any(diffs.values()):
+        messages.info(request, 'El esperado ya coincide con los datos del turno.')
+        return redirect('core:revisar_turno', pk=turno.pk)
+
+    # Si está confirmado, sincronizar_esperado solo marca desincronizado;
+    # aquí se permite corregir la foto histórica de forma explícita.
+    real = valores_esperado(turno)
+    for campo, valor in real.items():
+        setattr(arqueo, campo, valor)
+    arqueo.desincronizado = False
+    arqueo.save(update_fields=list(real) + ['desincronizado'])
+    messages.success(
+        request,
+        'Esperado del arqueo actualizado. Transferencia: %s → %s. '
+        'Ahora coincide con las ventas y gastos del turno.'
+        % (arqueo.esperado_transferencia - (diffs.get('esperado_transferencia') or 0),
+           arqueo.esperado_transferencia))
+    return redirect('core:revisar_turno', pk=turno.pk)
+
+
+@requiere_admin
+@require_POST
 def arqueo_confirmar(request, pk):
     """El admin confirma el arqueo declarado ELIGIENDO qué hacer con la
     diferencia, y cierra el turno.
@@ -7050,6 +7033,15 @@ def arqueo_confirmar(request, pk):
     if arqueo is None or arqueo.estado != 'declarado':
         messages.warning(request, 'Ese turno no tiene arqueo declarado.')
         return _redirect_turnos(turno)
+    # No confirmar un esperado desactualizado (caso 20/12: cambio de método
+    # de pago después de declarar). El admin debe sincronizarlo primero.
+    if any(diferencias_arqueo(turno).values()):
+        messages.error(
+            request,
+            'El esperado guardado no coincide con las ventas/gastos actuales '
+            'del turno. Revisa la diferencia y pulsa «Actualizar esperado» '
+            'antes de confirmar.')
+        return redirect('core:revisar_turno', pk=turno.pk)
     decision = request.POST.get('decision', '')
     nota = (request.POST.get('decision_nota', '') or '').strip()
     validas = [c[0] for c in ArqueoTurno.DECISIONES if c[0]]
@@ -7601,6 +7593,8 @@ def revisar_turno(request, pk):
         Turno.objects.select_related('empleado__user'), pk=pk)
     resumen = _resumen_turno(turno)
     arqueo = getattr(turno, 'arqueo', None)
+    diffs_arqueo = diferencias_arqueo(turno)
+    esperado_real = valores_esperado(turno, resumen) if arqueo else {}
     conteos = turno.conteos.prefetch_related('lineas__producto').all()
     bloqueos = _bloqueos_cierre_turno(turno) if turno.abierto else []
     bloqueos_fisico = _bloqueos_cierre_turno(turno, incluir_arqueo=False) if turno.abierto else []
@@ -7622,6 +7616,8 @@ def revisar_turno(request, pk):
         'empleado_display': turno.empleado_display,
         'resumen': resumen,
         'arqueo': arqueo,
+        'diffs_arqueo': diffs_arqueo,
+        'esperado_real': esperado_real,
         'abonos_turno': abonos_turno,
         'otros_abonos_total': otros_abonos_total,
         'conteos': conteos,
@@ -7727,3 +7723,89 @@ def conteo_decidir(request, pk):
         conteo.save()
         messages.info(request, f'Conteo #{conteo.pk} aceptado sin mover el stock.')
     return redirect('core:revisar_turno', pk=conteo.turno_id)
+
+
+# ============================================================
+# GANANCIAS DIARIAS + BONO POR CAJERA
+# ============================================================
+@requiere_admin
+def ganancias_lista(request):
+    hoy = timezone.localdate()
+    desde = hoy - timedelta(days=30)
+    hasta = hoy
+    try:
+        desde = date.fromisoformat(request.GET.get('desde'))
+    except (TypeError, ValueError):
+        pass
+    try:
+        hasta = date.fromisoformat(request.GET.get('hasta'))
+    except (TypeError, ValueError):
+        pass
+    if desde > hasta:
+        desde, hasta = hasta, desde
+
+    registros = GananciaDiaria.objects.filter(
+        fecha__gte=desde, fecha__lte=hasta).order_by('-fecha')
+    resumen = registros.aggregate(
+        total=Sum('total_ventas'),
+        bruta=Sum('ganancia_bruta'),
+        neta=Sum('ganancia_neta'),
+        costo=Sum('costo_ventas'),
+        gastos=Sum('gastos'),
+        bonos=Sum('bono_total'),
+        ventas=Sum('num_ventas'),
+    )
+    bonos = BonoCajeraDiario.objects.filter(
+        fecha__gte=desde, fecha__lte=hasta
+    ).select_related('empleado').order_by('-fecha', '-bono')
+    return render(request, 'core/ganancias_lista.html', {
+        'registros': registros,
+        'resumen': resumen,
+        'bonos': bonos,
+        'desde': desde,
+        'hasta': hasta,
+        'hoy': hoy,
+        'umbral': Decimal(settings.BONO_VENTAS_UMBRAL),
+        'porcentaje': Decimal(settings.BONO_VENTAS_PORCENTAJE) * 100,
+    })
+
+
+@requiere_admin
+def ganancia_detalle(request, fecha_str):
+    try:
+        fecha = date.fromisoformat(fecha_str)
+    except ValueError:
+        raise Http404('Fecha inválida')
+    registro = GananciaDiaria.objects.filter(fecha=fecha).first()
+    actual = calcular_dia(fecha, aplicar=False)
+    bonos = BonoCajeraDiario.objects.filter(fecha=fecha).select_related(
+        'empleado').order_by('-bono')
+    return render(request, 'core/ganancia_detalle.html', {
+        'fecha': fecha,
+        'registro': registro,
+        'actual': actual,
+        'bonos': bonos,
+        'umbral': actual['umbral'],
+        'porcentaje': actual['porcentaje'] * 100,
+    })
+
+
+@requiere_admin
+@require_POST
+def ganancias_actualizar(request):
+    hoy = timezone.localdate()
+    fecha_str = request.POST.get('fecha')
+    if request.POST.get('todo'):
+        desde = hoy - timedelta(days=30)
+        resultados = calcular_rango(desde, hoy, aplicar=True)
+        messages.success(
+            request, f'Ganancias de {len(resultados)} día(s) actualizadas.')
+    else:
+        try:
+            fecha = date.fromisoformat(fecha_str)
+        except (TypeError, ValueError):
+            fecha = hoy
+        calcular_dia(fecha, aplicar=True)
+        messages.success(
+            request, f'Ganancias del {fecha:%d/%m/%Y} actualizadas.')
+    return redirect('core:ganancias_lista')

@@ -898,6 +898,55 @@ class InventarioDiario(models.Model):
                     inventario_hoy.save()
 
 
+class GananciaDiaria(models.Model):
+    """Foto diaria de ventas y ganancias reales (margen sobre costo cargado)."""
+    fecha = models.DateField(unique=True)
+    num_ventas = models.IntegerField(default=0)
+    num_canceladas = models.IntegerField(default=0)
+    total_ventas = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    efectivo = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    transferencia = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    cambio = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    costo_ventas = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    ganancia_bruta = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    gastos = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    ganancia_neta = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    ticket_promedio = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    margen_porcentaje = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    bono_total = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Ganancia Diaria'
+        verbose_name_plural = 'Ganancias Diarias'
+        ordering = ['-fecha']
+
+    def __str__(self):
+        return f'Ganancias {self.fecha:%d/%m/%Y}: ${self.ganancia_neta}'
+
+
+class BonoCajeraDiario(models.Model):
+    """Bono del 1% para cajeras que superan el umbral de ventas del día."""
+    fecha = models.DateField()
+    empleado = models.ForeignKey(
+        Empleado, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='bonos_diarios')
+    empleado_nombre = models.CharField(max_length=255, blank=True, default='')
+    total_ventas = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    umbral = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    porcentaje = models.DecimalField(max_digits=6, decimal_places=4, default=0)
+    bono = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+
+    class Meta:
+        verbose_name = 'Bono de Cajera'
+        verbose_name_plural = 'Bonos de Cajeras'
+        ordering = ['-fecha', 'empleado_nombre']
+        unique_together = ['fecha', 'empleado']
+
+    def __str__(self):
+        return f'{self.fecha:%d/%m/%Y} - {self.empleado_nombre}: ${self.bono}'
+
+
 class Deudor(models.Model):
     nombre = models.CharField(max_length=100)
     apellido = models.CharField(max_length=100, blank=True, default='')
@@ -1189,6 +1238,9 @@ class ArqueoTurno(models.Model):
     ]
     decision = models.CharField(max_length=15, choices=DECISIONES, default='', blank=True)
     decision_nota = models.CharField(max_length=255, blank=True, default='')
+    # True cuando el turno cambió DESPUÉS de confirmar el arqueo (el esperado
+    # histórico se conserva, pero hay que revisarlo).
+    desincronizado = models.BooleanField(default=False)
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True)
 

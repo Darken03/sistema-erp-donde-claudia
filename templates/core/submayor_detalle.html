@@ -100,7 +100,7 @@
                             <td>{{ m.stock_anterior_fmt }}</td>
                             <td>{{ m.stock_nuevo_fmt }}</td>
                             <td><small>{{ m.descripcion|default:"-" }}</small></td>
-                            <td>{{ m.usuario.get_full_name|default:m.usuario.username|default:"Sistema" }}</td>
+                            <td>{% if m.usuario %}{{ m.usuario.get_full_name|default:m.usuario.username }}{% else %}Sistema{% endif %}</td>
                         </tr>
                         {% empty %}
                         <tr>

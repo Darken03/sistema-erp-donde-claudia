@@ -54,3 +54,45 @@ queda en `NULL`. Por eso el historial sigue mostrando el nombre.
 
 La migración `0035_empleado_borrado_snapshot_nombre` hace lo mismo con los
 registros que ya existían antes del cambio.
+
+## Arqueos: esperado sincronizado
+
+- Cada vez que cambia una venta, gasto o abono, se recalcula automáticamente
+  la foto del esperado del arqueo (si está en borrador/declarado).
+- Si el arqueo ya estaba confirmado, se marca como **desincronizado** y sale
+  un aviso en `Arqueos`.
+- En `Revisar turno`, si el esperado guardado difiere del real aparece un
+  bloque rojo con la diferencia y un botón **Actualizar esperado**. El
+  confirmar queda bloqueado hasta corregirlo.
+- Auditoría día por día en producción:
+
+```bash
+python manage.py auditar_arqueos --desde 2026-12-01 --hasta 2026-12-20
+python manage.py auditar_arqueos --solo-transferencia
+```
+
+## IPB: stocks negativos
+
+Causa: un `stock_inicial` negativo se congelaba y se arrastraba a los días
+siguientes. Ahora cualquier día abierto con negativo se reancla desde la
+existencia real. Para corregir el histórico (incluidos días cerrados):
+
+```bash
+python manage.py reparar_ipb_negativos            # simula, no escribe
+python manage.py reparar_ipb_negativos --apply    # aplica
+python manage.py reparar_ipb_negativos --apply --producto PRD-0060
+```
+
+## Ganancias diarias y bono
+
+Menú **Finanzas → Ganancias**: ventas, efectivo/transferencia, costo,
+ganancia bruta/neta, gastos, margen y ticket promedio por día, más el estudio
+del bono. La regla es **1% de las ventas del día de cada cajera cuando
+superan 200.000** (configurable con `BONO_VENTAS_UMBRAL` y
+`BONO_VENTAS_PORCENTAJE`).
+
+```bash
+python manage.py actualizar_ganancias                 # hoy
+python manage.py actualizar_ganancias --dias 30       # últimos 30 días
+python manage.py actualizar_ganancias --fecha 2026-12-20
+```

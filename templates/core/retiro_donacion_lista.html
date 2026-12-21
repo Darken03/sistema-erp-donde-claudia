@@ -83,7 +83,7 @@
                             <td>{{ r.cantidad }}</td>
                             <td>{{ r.beneficiario_display }}</td>
                             <td><small>{{ r.motivo|default:"-" }}</small></td>
-                            <td>{{ r.registrado_por.get_full_name|default:r.registrado_por.username }}</td>
+                            <td>{% if r.registrado_por %}{{ r.registrado_por.get_full_name|default:r.registrado_por.username }}{% else %}-{% endif %}</td>
                             <td>
                                 <button class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#detalleDonacion{{ r.pk }}" title="Ver detalle">
                                     <i class="bi bi-eye"></i>
@@ -127,7 +127,7 @@
                                             </div>
                                             <div class="col-6 mb-2">
                                                 <label class="text-muted small">Registrado por</label>
-                                                <p class="mb-0">{{ r.registrado_por.get_full_name|default:r.registrado_por.username }}</p>
+                                                <p class="mb-0">{% if r.registrado_por %}{{ r.registrado_por.get_full_name|default:r.registrado_por.username }}{% else %}-{% endif %}</p>
                                             </div>
                                             <div class="col-12 mb-2">
                                                 <label class="text-muted small">Motivo</label>

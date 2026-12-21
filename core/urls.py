@@ -61,6 +61,10 @@ urlpatterns = [
     path('ipb/', views.ipb, name='ipb'),
     path('ipb/imprimir/', views.ipb_impresion, name='ipb_impresion'),
     path('ipb/imprimir/<str:fecha>/', views.ipb_impresion, name='ipb_impresion_fecha'),
+    # Ganancias diarias y bono por cajera
+    path('ganancias/', views.ganancias_lista, name='ganancias_lista'),
+    path('ganancias/actualizar/', views.ganancias_actualizar, name='ganancias_actualizar'),
+    path('ganancias/<str:fecha>/', views.ganancia_detalle, name='ganancia_detalle'),
     # Gastos
     path('gastos/', views.gasto_lista, name='gasto_lista'),
     path('gastos/crear/', views.gasto_crear, name='gasto_crear'),
@@ -117,6 +121,7 @@ urlpatterns = [
     path('mi-panel/', views.mi_panel, name='mi_panel'),
     path('arqueo/', views.arqueo, name='arqueo'),
     path('turnos/<int:pk>/arqueo/confirmar/', views.arqueo_confirmar, name='arqueo_confirmar'),
+    path('turnos/<int:pk>/arqueo/sincronizar/', views.arqueo_sincronizar, name='arqueo_sincronizar'),
     path('conteos/', views.conteo_lista, name='conteo_lista'),
     path('conteos/<int:pk>/contar/', views.conteo_contar, name='conteo_contar'),
     path('conteos/<int:pk>/autosave/', views.conteo_autosave, name='conteo_autosave'),

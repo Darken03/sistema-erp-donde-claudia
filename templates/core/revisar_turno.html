@@ -23,6 +23,44 @@
     Estado: <strong>{% if turno.abierto %}Abierto{% else %}Cerrado {{ turno.fecha_cierre|date:"d/m H:i" }}{% endif %}</strong>
 </div>
 
+{% if diffs_arqueo.esperado_transferencia or diffs_arqueo.esperado_efectivo or diffs_arqueo.esperado_deudas %}
+<div class="card border-danger mb-4">
+    <div class="card-header bg-danger text-white">
+        <i class="bi bi-exclamation-triangle me-1"></i> Esperado desactualizado
+    </div>
+    <div class="card-body">
+        <p class="mb-2">
+            El monto guardado al declarar <strong>no coincide</strong> con las ventas/gastos actuales del turno.
+            Esto ocurre si se editó una venta (por ejemplo, cambiar efectivo por transferencia),
+            se canceló o se siguió vendiendo después de declarar. <strong>No confirmes</strong> hasta corregirlo.
+        </p>
+        <table class="table table-sm mb-2">
+            <thead><tr><th>Concepto</th><th>Guardado</th><th>Real ahora</th><th>Diferencia</th></tr></thead>
+            <tbody>
+                <tr><td>Efectivo</td><td class="mono">${{ arqueo.esperado_efectivo|floatformat:2 }}</td><td class="mono">${{ esperado_real.esperado_efectivo|floatformat:2 }}</td><td class="mono {% if diffs_arqueo.esperado_efectivo %}text-danger{% endif %}">${{ diffs_arqueo.esperado_efectivo|floatformat:2 }}</td></tr>
+                <tr><td>Transferencia</td><td class="mono">${{ arqueo.esperado_transferencia|floatformat:2 }}</td><td class="mono">${{ esperado_real.esperado_transferencia|floatformat:2 }}</td><td class="mono {% if diffs_arqueo.esperado_transferencia %}text-danger{% endif %}">${{ diffs_arqueo.esperado_transferencia|floatformat:2 }}</td></tr>
+                <tr><td>Deudas cobradas</td><td class="mono">${{ arqueo.esperado_deudas|floatformat:2 }}</td><td class="mono">${{ esperado_real.esperado_deudas|floatformat:2 }}</td><td class="mono {% if diffs_arqueo.esperado_deudas %}text-danger{% endif %}">${{ diffs_arqueo.esperado_deudas|floatformat:2 }}</td></tr>
+            </tbody>
+        </table>
+        <form method="post" action="{% url 'core:arqueo_sincronizar' turno.pk %}"
+              onsubmit="return confirm('¿Actualizar el esperado guardado con los datos actuales del turno?');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm">
+                <i class="bi bi-arrow-repeat me-1"></i> Actualizar esperado
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% if arqueo.desincronizado %}
+<div class="alert alert-warning">
+    <i class="bi bi-info-circle me-1"></i>
+    Este arqueo fue marcado como desincronizado: el turno cambió después de confirmarlo.
+    El esperado histórico se conserva; revisa las ventas antes de dar por bueno el cierre.
+</div>
+{% endif %}
+
 <!-- Acciones administrativas sobre el turno (incluye cierre forzado) -->
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">

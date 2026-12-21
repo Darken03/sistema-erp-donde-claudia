@@ -1,5 +1,20 @@
 from django.contrib import admin
-from .models import Producto, Categoria, PerfilUsuario, Venta, DetalleVenta, Empleado, Turno, Deudor, Deuda, AbonoDeuda, PresentacionProducto, MostradorEstado, ArqueoTurno, ConteoCiego, ConteoCiegoLinea, Almacen, ConfiguracionTienda, AlmacenStock, AlmacenEntrada, AlmacenTraslado, AlmacenMovimiento, PuntoVenta
+from .models import Producto, Categoria, PerfilUsuario, Venta, DetalleVenta, Empleado, Turno, Deudor, Deuda, AbonoDeuda, PresentacionProducto, MostradorEstado, ArqueoTurno, ConteoCiego, ConteoCiegoLinea, Almacen, ConfiguracionTienda, AlmacenStock, AlmacenEntrada, AlmacenTraslado, AlmacenMovimiento, PuntoVenta, GananciaDiaria, BonoCajeraDiario
+
+
+@admin.register(GananciaDiaria)
+class GananciaDiariaAdmin(admin.ModelAdmin):
+    list_display = ['fecha', 'total_ventas', 'ganancia_bruta', 'gastos',
+                    'ganancia_neta', 'bono_total', 'actualizado']
+    ordering = ['-fecha']
+
+
+@admin.register(BonoCajeraDiario)
+class BonoCajeraDiarioAdmin(admin.ModelAdmin):
+    list_display = ['fecha', 'empleado_nombre', 'total_ventas', 'umbral',
+                    'porcentaje', 'bono']
+    list_filter = ['fecha']
+    search_fields = ['empleado_nombre']
 
 
 @admin.register(Categoria)

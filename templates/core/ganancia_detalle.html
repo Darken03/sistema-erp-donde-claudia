@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}Ganancia {{ fecha|date:'d/m/Y' }} - BizMaster{% endblock %}
+{% block topbar_text %}Ganancia del día{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h2 class="mb-0"><i class="bi bi-graph-up me-2"></i>Ganancias del {{ fecha|date:'d/m/Y' }}</h2>
+    <a href="{% url 'core:ganancias_lista' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Volver
+    </a>
+</div>
+
+{% if not registro %}
+<div class="alert alert-warning">Aún no hay registro guardado para este día. Los valores mostrados son un cálculo en vivo.</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Ventas</h6>
+        <h3 class="mb-0 mono">${{ actual.total_ventas|floatformat:2 }}</h3>
+        <small class="text-muted">{{ actual.num_ventas }} venta(s) · {{ actual.num_canceladas }} cancelada(s)</small>
+    </div></div></div>
+    <div class="col-6 col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Costo de lo vendido</h6>
+        <h3 class="mb-0 mono">${{ actual.costo_ventas|floatformat:2 }}</h3>
+        <small class="text-muted">Ganancia bruta: ${{ actual.ganancia_bruta|floatformat:2 }}</small>
+    </div></div></div>
+    <div class="col-6 col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Ganancia neta</h6>
+        <h3 class="mb-0 mono text-success">${{ actual.ganancia_neta|floatformat:2 }}</h3>
+        <small class="text-muted">Gastos: ${{ actual.gastos|floatformat:2 }} · Margen: {{ actual.margen_porcentaje|floatformat:1 }}%</small>
+    </div></div></div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <h5 class="mb-3"><i class="bi bi-cash-stack me-1"></i> Estadísticas de ventas</h5>
+        <div class="row g-3">
+            <div class="col-6 col-md-3"><strong>Efectivo</strong><div class="mono">${{ actual.efectivo|floatformat:2 }}</div></div>
+            <div class="col-6 col-md-3"><strong>Transferencia</strong><div class="mono">${{ actual.transferencia|floatformat:2 }}</div></div>
+            <div class="col-6 col-md-3"><strong>Cambio devuelto</strong><div class="mono">${{ actual.cambio|floatformat:2 }}</div></div>
+            <div class="col-6 col-md-3"><strong>Ticket promedio</strong><div class="mono">${{ actual.ticket_promedio|floatformat:2 }}</div></div>
+        </div>
+    </div>
+</div>
+
+<h5 class="mb-3"><i class="bi bi-gift me-1"></i> Bono por cajera ({{ porcentaje|floatformat:0 }}% si supera ${{ umbral|floatformat:0 }})</h5>
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr>
+                <th>Cajera</th><th class="text-end">Ventas del día</th>
+                <th class="text-end">¿Supera?</th><th class="text-end">Bono</th>
+            </tr></thead>
+            <tbody>
+            {% for b in bonos %}
+                <tr>
+                    <td>{{ b.empleado_nombre }}</td>
+                    <td class="text-end mono">${{ b.total_ventas|floatformat:2 }}</td>
+                    <td class="text-end">{% if b.bono > 0 %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+                    <td class="text-end mono {% if b.bono > 0 %}text-warning fw-bold{% endif %}">${{ b.bono|floatformat:2 }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">Sin ventas este día.</td></tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr class="fw-bold">
+                <td>Total bonos</td><td></td><td></td>
+                <td class="text-end mono">${{ actual.bono_total|floatformat:2 }}</td>
+            </tr></tfoot>
+        </table>
+    </div>
+</div>
+{% endblock %}
