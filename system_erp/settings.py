@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+from datetime import date
 from decimal import Decimal
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -98,6 +99,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'core.views.configuracion_tienda',
                 'core.context_processors.static_version',
+                'core.context_processors.tema_navidad',
             ],
         },
     },
@@ -198,6 +200,12 @@ USE_I18N = True
 
 USE_TZ = True
 
+
+# Tema navideño temporal del POS: se usa hasta el 03/01/2027 inclusive.
+# El 04/01/2027 en adelante el POS vuelve automáticamente a los estilos
+# normales (no hay que borrar archivos ni tocar plantillas).
+TEMA_NAVIDAD_DESDE = None          # None = desde ya
+TEMA_NAVIDAD_HASTA = date(2027, 1, 4)   # exclusiva: ese día ya usa el normal
 
 # Bono para cajeras: 1% de las ventas del día cuando superan el umbral.
 BONO_VENTAS_UMBRAL = Decimal(os.environ.get('BONO_VENTAS_UMBRAL', '200000'))

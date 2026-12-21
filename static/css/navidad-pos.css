@@ -1,0 +1,115 @@
+/* ============================================================
+   BizMaster POS — Tema Navidad (temporal, 2026)
+
+   Se carga SOLO en el POS mientras el context processor `tema_navidad`
+   lo active (hasta 03/01/2027). Los estilos normales NO se tocan: todo
+   va scoperado a .pos-shell y se sobrescribe desde aquí.
+   El 04/01/2027 este archivo deja de cargarse automáticamente.
+   ============================================================ */
+
+.pos-shell {
+  --accent: #c62828;            /* rojo navidad */
+  --accent-strong: #9b1c1c;
+  --accent-soft: #fdeaea;
+  --accent-tint: #fff3f0;
+  --accent-shadow: rgba(198, 40, 40, .3);
+  --bg: #fbf7f4;
+  --soft: #f7efea;
+  --navidad-verde: #1b7a4b;
+  --navidad-oro: #d4a72c;
+}
+
+/* Guirnalda de la toolbar */
+.nav-garland {
+  display: flex; align-items: center; gap: 2px;
+  font-size: 17px; line-height: 1; user-select: none;
+  padding: 2px 10px 2px 4px; margin-right: 2px;
+  border-right: 1px solid var(--line);
+  filter: saturate(1.05);
+}
+.nav-garland span:nth-child(even) { transform: translateY(2px); }
+
+/* Marca y botones principales */
+.pos-shell .pos-brand-logo {
+  background: linear-gradient(135deg, #c62828, #1b7a4b) !important;
+}
+.pos-shell .pos-user {
+  background: linear-gradient(135deg, #c62828, #1b7a4b) !important;
+}
+.pos-shell .pos-trigger .ticon,
+.pos-shell .pos-cart-head .hicon {
+  background: rgba(198, 40, 40, .14) !important;
+  color: var(--accent) !important;
+}
+.pos-shell .pos-trigger.is-active { background: var(--accent-tint) !important; }
+.pos-shell .btn-pay-hom, .pos-shell .btn-cobrar {
+  background: linear-gradient(135deg, #c62828, #1b7a4b) !important;
+  box-shadow: 0 4px 14px rgba(198, 40, 40, .32) !important;
+}
+.pos-shell .btn-pay-hom:hover, .pos-shell .btn-cobrar:hover { filter: brightness(1.06); }
+
+/* Tarjetas de producto y categorías */
+.pos-shell .product-card:hover {
+  border-color: var(--accent) !important;
+  box-shadow: 0 2px 10px -2px rgba(198, 40, 40, .4) !important;
+}
+.pos-shell .product-add {
+  background: rgba(198, 40, 40, .13) !important;
+  color: var(--accent) !important;
+}
+.pos-shell .cat-item.active, .pos-shell .cat-chip.active {
+  background: var(--accent-tint) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent-strong, #9b1c1c) !important;
+}
+
+/* Focos en verde navidad */
+.pos-shell .form-control:focus, .pos-shell .form-select:focus,
+.pos-shell .pos-search-input:focus {
+  border-color: #1b7a4b !important;
+  box-shadow: 0 0 0 3px rgba(27, 122, 75, .16) !important;
+}
+
+/* Ticket */
+#ticketHead {
+  background: linear-gradient(135deg, #c62828, #1b7a4b) !important;
+}
+#ticketModal .modal-content { overflow: hidden; }
+
+/* Guirnalda columpiándose + estrella brillando */
+@keyframes nav-swing {
+  0%, 100% { transform: rotate(-7deg) translateY(-1px); }
+  50% { transform: rotate(7deg) translateY(2px); }
+}
+@keyframes nav-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(212, 167, 44, .7)); }
+  50% { filter: drop-shadow(0 0 8px rgba(212, 167, 44, 1)); }
+}
+.nav-garland span { display: inline-block; animation: nav-swing 2.6s ease-in-out infinite; }
+.nav-garland span:nth-child(2n) { animation-delay: .3s; }
+.nav-garland span:nth-child(3n) { animation-delay: .6s; }
+.nav-garland span:first-child {
+  animation: nav-swing 2.6s ease-in-out infinite, nav-glow 1.9s ease-in-out infinite;
+}
+
+/* Nieve cayendo tras cada compra */
+@keyframes nav-fall {
+  0% { transform: translateY(-8vh) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(60vh) rotate(220deg); opacity: 0; }
+}
+.pos-shell { position: relative; }
+.nav-flake {
+  position: absolute; top: 0; z-index: 60;
+  pointer-events: none; animation: nav-fall 3.2s linear forwards;
+}
+
+/* Modo oscuro: luces navideñas */
+html[data-theme="dark"] .pos-shell {
+  --accent-tint: rgba(198, 40, 40, .22);
+  --accent-soft: rgba(198, 40, 40, .3);
+  --bg: #17100f;
+}
+html[data-theme="dark"] .pos-shell .product-add {
+  background: rgba(198, 40, 40, .25) !important;
+}

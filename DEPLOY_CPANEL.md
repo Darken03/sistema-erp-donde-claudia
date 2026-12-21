@@ -111,3 +111,17 @@ python manage.py actualizar_ganancias                 # hoy
 python manage.py actualizar_ganancias --dias 30       # últimos 30 días
 python manage.py actualizar_ganancias --fecha 2026-12-20
 ```
+
+## Tema navideño del POS
+
+Igual que Halloween: los estilos normales quedan intactos; el tema navideño
+son archivos aparte (`static/css/navidad-pos.css` y
+`static/js/navidad-pos.js`) que solo se cargan en el POS.
+
+Se activa automáticamente mientras la fecha local sea menor que
+`TEMA_NAVIDAD_HASTA` (configurado en `settings.py` como **04/01/2027**).
+**El 04/01/2027 el POS vuelve solo a los estilos normales**, sin tener que
+borrar archivos ni editar plantillas. Para cambiar la fecha, ajusta
+`TEMA_NAVIDAD_HASTA` (y opcionalmente `TEMA_NAVIDAD_DESDE`).
+
+Tras subir estos archivos: `collectstatic` + `touch_restart`.
