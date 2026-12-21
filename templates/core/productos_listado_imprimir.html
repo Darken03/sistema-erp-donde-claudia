@@ -31,9 +31,17 @@
   .totales { margin-top:16px; }
   .totales td { border:1px solid #999; background:#f5f5f5; padding:10px; font-weight:bold; font-size:13px; }
   @media print {
-    body { padding:0; font-size:11px; }
+    body { padding:0; font-size:13px; }
+    h1 { font-size:26px; }
+    .sub { font-size:13px; }
+    .cat h2 { font-size:16px; break-after:avoid; page-break-after:avoid; }
+    th { font-size:12px; }
+    th, td { padding:9px 11px; }
+    .nombre { font-size:14px; }
+    .codigo { font-size:12px; }
+    .mono { font-size:13.5px; }
+    .totales td { font-size:14px; }
     .no-print { display:none !important; }
-    .cat h2 { break-after:avoid; page-break-after:avoid; }
     .thumb { width:48px; height:48px; }
     thead { display:table-header-group; }
     @page { size:A4 portrait; margin:10mm; }
