@@ -55,6 +55,15 @@ queda en `NULL`. Por eso el historial sigue mostrando el nombre.
 La migración `0035_empleado_borrado_snapshot_nombre` hace lo mismo con los
 registros que ya existían antes del cambio.
 
+Si `0035` falló a medias en MySQL (columnas ya creadas, "Duplicate column
+name"), marcarla como aplicada y poblar los nombres a mano:
+
+```bash
+python manage.py migrate core 0035 --fake
+python manage.py backfill_nombres_empleado
+python manage.py migrate
+```
+
 ## Arqueos: esperado sincronizado
 
 - Cada vez que cambia una venta, gasto o abono, se recalcula automáticamente
