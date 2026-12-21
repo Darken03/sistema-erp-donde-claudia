@@ -27,7 +27,7 @@ from django.utils import timezone
 from .fechas import rango_fecha_local
 from .models import (
     AbonoDeuda, BonoCajeraDiario, Deuda, DetalleVenta, Empleado,
-    GananciaDiaria, Gasto, Venta,
+    GananciaDiaria, Gasto, InventarioDiario, Producto, Venta,
 )
 
 
@@ -225,3 +225,85 @@ def calcular_rango(desde, hasta, aplicar=True):
         resultados.append(calcular_dia(dia, aplicar=aplicar))
         dia += timedelta(days=1)
     return resultados
+
+
+def detalle_productos_dia(fecha):
+    """Ventas del día por producto, con cantidades, stocks, precios y utilidad.
+
+    Incluye ventas de contado y ventas fiadas (devengado) para que el detalle
+    cuadre con `ganancia_neta`. El precio de venta es el promedio ponderado
+    cobrado ese día y el costo es la foto congelada en cada movimiento.
+    """
+    inicio, fin = rango_fecha_local(fecha)
+    filas = {}
+
+    def fila_de(producto):
+        if producto.id not in filas:
+            filas[producto.id] = {
+                'producto': producto,
+                'cantidad_contado': D('0'),
+                'cantidad_fiado': D('0'),
+                'unidades': D('0'),       # unidades de presentación
+                'ingreso_contado': D('0'),
+                'ingreso_fiado': D('0'),
+                'costo_contado': D('0'),
+                'costo_fiado': D('0'),
+                'precio_venta_sum': D('0'),
+            }
+        return filas[producto.id]
+
+    for det in DetalleVenta.objects.filter(
+            venta__fecha_venta__gte=inicio, venta__fecha_venta__lte=fin,
+            venta__cancelada=False).select_related('producto'):
+        if det.producto_id is None:
+            continue
+        fila = fila_de(det.producto)
+        base = _d(det.cantidad_base) or _d(det.cantidad)
+        unidades = _d(det.cantidad)
+        fila['cantidad_contado'] += base
+        fila['unidades'] += unidades
+        fila['ingreso_contado'] += _d(det.subtotal)
+        fila['costo_contado'] += base * _d(det.costo_unitario_base)
+        fila['precio_venta_sum'] += _d(det.precio_unitario) * unidades
+
+    for deuda in Deuda.objects.filter(
+            fecha_registro__gte=inicio, fecha_registro__lte=fin,
+            tipo='producto', producto__isnull=False).select_related('producto'):
+        fila = fila_de(deuda.producto)
+        base = _d(deuda.cantidad_base) or _d(deuda.cantidad)
+        unidades = _d(deuda.cantidad)
+        fila['cantidad_fiado'] += base
+        fila['unidades'] += unidades
+        fila['ingreso_fiado'] += _d(deuda.monto)
+        fila['costo_fiado'] += base * _d(deuda.costo_unitario_base)
+        fila['precio_venta_sum'] += _d(deuda.precio_unitario) * unidades
+
+    stocks_dia = {
+        i.producto_id: i.stock_final
+        for i in InventarioDiario.objects.filter(fecha=fecha)
+    }
+
+    resultado = []
+    for fila in filas.values():
+        cantidad = fila['cantidad_contado'] + fila['cantidad_fiado']
+        ingreso = fila['ingreso_contado'] + fila['ingreso_fiado']
+        costo = fila['costo_contado'] + fila['costo_fiado']
+        ganancia = ingreso - costo
+        producto = fila['producto']
+        resultado.append({
+            'producto': producto,
+            'cantidad': cantidad,
+            'cantidad_contado': fila['cantidad_contado'],
+            'cantidad_fiado': fila['cantidad_fiado'],
+            'stock_dia': stocks_dia.get(producto.id, producto.stock),
+            'stock_actual': producto.stock,
+            'precio_venta': (
+                fila['precio_venta_sum'] / fila['unidades']
+                if fila['unidades'] else D('0')),
+            'precio_costo': (costo / cantidad) if cantidad else D('0'),
+            'ingreso': ingreso,
+            'costo': costo,
+            'ganancia': ganancia,
+            'margen': ((ganancia / ingreso) * 100) if ingreso else D('0'),
+        })
+    return sorted(resultado, key=lambda r: r['cantidad'], reverse=True)

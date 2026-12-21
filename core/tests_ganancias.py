@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .fechas import rango_fecha_local
-from .ganancias import calcular_dia
+from .ganancias import calcular_dia, detalle_productos_dia
 from .models import (
     AbonoDeuda, BonoCajeraDiario, Deuda, Deudor, DetalleVenta, Empleado,
     GananciaDiaria, Gasto, PerfilUsuario, Producto, Venta,
@@ -168,3 +168,44 @@ class GananciasDeudasTest(TestCase):
         self.assertEqual(
             BonoCajeraDiario.objects.get(fecha=self.hoy).total_ventas,
             D('220000'))
+
+    def test_detalle_por_producto_incluye_contado_fiado_stock_y_ganancia(self):
+        venta = Venta.objects.create(
+            numero_venta='VTA-DET-1', cajero=self.user,
+            subtotal=D('400'), total=D('400'), metodo_pago='efectivo',
+            monto_recibido=D('400'), cambio=D('0'))
+        inicio, _ = rango_fecha_local(self.hoy)
+        Venta.objects.filter(pk=venta.pk).update(
+            fecha_venta=inicio + timedelta(hours=11))
+        DetalleVenta.objects.create(
+            venta=venta, producto=self.producto, cantidad=D('2'),
+            cantidad_base=D('2'), precio_unitario=D('200'),
+            subtotal=D('400'), costo_unitario_base=D('100'))
+        self._deuda_producto(600, cantidad_base=3)
+
+        filas = detalle_productos_dia(self.hoy)
+        self.assertEqual(len(filas), 1)
+        fila = filas[0]
+        self.assertEqual(fila['producto'], self.producto)
+        self.assertEqual(fila['cantidad'], D('5'))
+        self.assertEqual(fila['cantidad_contado'], D('2'))
+        self.assertEqual(fila['cantidad_fiado'], D('3'))
+        self.assertEqual(fila['ingreso'], D('1000'))
+        self.assertEqual(fila['costo'], D('500'))
+        self.assertEqual(fila['ganancia'], D('500'))
+        self.assertEqual(fila['precio_venta'], D('200'))
+        self.assertEqual(fila['precio_costo'], D('100'))
+        self.assertEqual(fila['stock_actual'], D('20'))
+
+        admin = User.objects.create_user(username='adminDet', password='x')
+        PerfilUsuario.objects.filter(user=admin).update(rol='admin')
+        admin.refresh_from_db()
+        admin.is_staff = True
+        admin.is_superuser = True
+        admin.save()
+        self.client.login(username='adminDet', password='x')
+        r = self.client.get(reverse(
+            'core:ganancia_detalle', args=[self.hoy.isoformat()]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Productos vendidos ese día')
+        self.assertContains(r, 'Producto Fiado')

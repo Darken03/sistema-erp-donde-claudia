@@ -58,6 +58,66 @@
     </div>
 </div>
 
+<h5 class="mb-3"><i class="bi bi-box-seam me-1"></i> Productos vendidos ese día</h5>
+<div class="card border-0 shadow-sm mb-4">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th class="text-end">Vendido</th>
+                    <th class="text-end">Contado</th>
+                    <th class="text-end">Fiado</th>
+                    <th class="text-end">Stock día</th>
+                    <th class="text-end">Stock actual</th>
+                    <th class="text-end">Precio venta</th>
+                    <th class="text-end">Precio costo</th>
+                    <th class="text-end">Ingreso</th>
+                    <th class="text-end">Costo</th>
+                    <th class="text-end">Ganancia</th>
+                    <th class="text-end">Margen</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for p in productos %}
+                <tr>
+                    <td>
+                        <strong>{{ p.producto.nombre }}</strong>
+                        {% if p.producto.codigo %}<br><small class="text-muted">{{ p.producto.codigo }}</small>{% endif %}
+                        <br><small class="text-muted">{{ p.producto.get_unidad_medida_display }}</small>
+                    </td>
+                    <td class="text-end mono">{{ p.cantidad|floatformat:3 }}</td>
+                    <td class="text-end mono text-muted">{{ p.cantidad_contado|floatformat:3 }}</td>
+                    <td class="text-end mono text-muted">{{ p.cantidad_fiado|floatformat:3 }}</td>
+                    <td class="text-end mono">{{ p.stock_dia|floatformat:3 }}</td>
+                    <td class="text-end mono">{{ p.stock_actual|floatformat:3 }}</td>
+                    <td class="text-end mono">${{ p.precio_venta|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ p.precio_costo|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ p.ingreso|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ p.costo|floatformat:2 }}</td>
+                    <td class="text-end mono fw-bold {% if p.ganancia >= 0 %}text-success{% else %}text-danger{% endif %}">${{ p.ganancia|floatformat:2 }}</td>
+                    <td class="text-end mono">{{ p.margen|floatformat:1 }}%</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="12" class="text-center text-muted py-4">No hay productos vendidos este día.</td></tr>
+            {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold">
+                    <td>Total</td>
+                    <td class="text-end mono">{{ totales_productos.cantidad|floatformat:3 }}</td>
+                    <td colspan="5"></td>
+                    <td></td>
+                    <td class="text-end mono">${{ totales_productos.ingreso|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ totales_productos.costo|floatformat:2 }}</td>
+                    <td class="text-end mono text-success">${{ totales_productos.ganancia|floatformat:2 }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
 <h5 class="mb-3"><i class="bi bi-gift me-1"></i> Bono por cajera ({{ porcentaje|floatformat:0 }}% si supera ${{ umbral|floatformat:0 }})</h5>
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">

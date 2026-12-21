@@ -34,7 +34,7 @@ from .forms import (
     AlmacenForm, ConfigTiendaForm, ConfigAparienciaForm, ConfigRegionalForm,
 )
 from .fechas import rango_fecha_local as _rango_fecha_local
-from .ganancias import calcular_dia, calcular_rango
+from .ganancias import calcular_dia, calcular_rango, detalle_productos_dia
 from .arqueos import (
     abonos_de_turno as _abonos_de_turno,
     resumen_turno as _resumen_turno,
@@ -7788,11 +7788,20 @@ def ganancia_detalle(request, fecha_str):
     actual = calcular_dia(fecha, aplicar=False)
     bonos = BonoCajeraDiario.objects.filter(fecha=fecha).select_related(
         'empleado').order_by('-bono')
+    productos = detalle_productos_dia(fecha)
+    totales_productos = {
+        'cantidad': sum((p['cantidad'] for p in productos), Decimal('0')),
+        'ingreso': sum((p['ingreso'] for p in productos), Decimal('0')),
+        'costo': sum((p['costo'] for p in productos), Decimal('0')),
+        'ganancia': sum((p['ganancia'] for p in productos), Decimal('0')),
+    }
     return render(request, 'core/ganancia_detalle.html', {
         'fecha': fecha,
         'registro': registro,
         'actual': actual,
         'bonos': bonos,
+        'productos': productos,
+        'totales_productos': totales_productos,
         'umbral': actual['umbral'],
         'porcentaje': actual['porcentaje'] * 100,
     })
