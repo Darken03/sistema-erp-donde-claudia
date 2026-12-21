@@ -1,0 +1,135 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Listado de Productos por Categoría</title>
+<style>
+  * { box-sizing:border-box; }
+  body { font-family:Arial,Helvetica,sans-serif; color:#1f1f2c; margin:0; padding:28px; font-size:11px; background:#fff; }
+  .cabecera { border-bottom:4px solid #6f53d9; padding-bottom:14px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:flex-end; gap:20px; }
+  h1 { font-size:22px; margin:0 0 4px; color:#4b3aa6; letter-spacing:-.02em; }
+  .sub { color:#666; font-size:11px; }
+  .marca { text-align:right; font-size:16px; font-weight:800; color:#6f53d9; }
+  .marca small { display:block; font-size:9px; font-weight:400; color:#888; letter-spacing:.08em; text-transform:uppercase; }
+  .no-print { margin-bottom:18px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#f7f7fb; padding:10px 12px; border-radius:8px; }
+  .no-print select, .no-print button, .no-print a { padding:7px 12px; font-size:12px; border-radius:6px; }
+  .no-print button { cursor:pointer; background:#6f53d9; color:#fff; border:0; font-weight:700; }
+  .no-print a { color:#4b3aa6; text-decoration:none; }
+  .cat { margin-top:20px; break-inside:avoid; }
+  .cat h2 { font-size:12px; background:linear-gradient(90deg,#6f53d9,#8a6cf0); color:#fff; padding:8px 12px; margin:0; border-radius:6px 6px 0 0; letter-spacing:.03em; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { border:1px solid #e0e0e8; padding:8px 10px; text-align:right; vertical-align:middle; }
+  th { background:#f3f1fb; font-size:9.5px; text-transform:uppercase; letter-spacing:.06em; color:#555; font-weight:700; }
+  th:first-child, td:first-child { text-align:left; }
+  tbody tr:nth-child(even) td { background:#faf9fd; }
+  .prod { display:flex; align-items:center; gap:12px; }
+  .thumb { width:52px; height:52px; object-fit:cover; border-radius:8px; flex-shrink:0; border:1px solid #e6e6ec; background:#fff; }
+  .nombre { display:block; font-weight:700; font-size:11px; color:#1f1f2c; }
+  .codigo { color:#888; font-size:9px; font-family:'Courier New',monospace; }
+  .mono { font-family:'Courier New',monospace; font-variant-numeric:tabular-nums; }
+  .total-col { font-weight:800; color:#4b3aa6; }
+  .precio { font-weight:700; color:#1b7a4b; }
+  .totales { margin-top:16px; border:2px solid #6f53d9; border-radius:6px; overflow:hidden; }
+  .totales td { border:0; background:#f3f1fb; padding:12px; font-weight:800; color:#4b3aa6; }
+  .pie { margin-top:16px; text-align:center; font-size:9px; color:#999; border-top:1px solid #eee; padding-top:8px; }
+  @media print {
+    body { padding:0; font-size:9px; }
+    .no-print { display:none !important; }
+    .cat { break-inside:avoid; }
+    .thumb { width:46px; height:46px; }
+    @page { margin:12mm; }
+  }
+</style>
+</head>
+<body>
+
+<div class="no-print">
+  <form method="get">
+    <select name="categoria">
+      <option value="">Todas las categorías</option>
+      {% for c in categorias_todas %}
+      <option value="{{ c.pk }}" {% if categoria_id == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.nombre }}</option>
+      {% endfor %}
+    </select>
+    {% if mostrar_almacen %}
+    <select name="almacen">
+      <option value="">Todos los almacenes</option>
+      {% for a in almacenes %}
+      <option value="{{ a.pk }}" {% if almacen_id == a.pk|stringformat:'s' %}selected{% endif %}>{{ a.nombre }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit">Filtrar</button>
+  </form>
+  <button type="button" onclick="window.print()">🖨 Imprimir</button>
+  <a href="{% url 'core:dashboard' %}">Volver al dashboard</a>
+</div>
+
+<div class="cabecera">
+  <div>
+    <h1>Listado de Productos por Categoría</h1>
+    <div class="sub">
+      {{ TIENDA.nombre|default:"Donde Clau" }} · Generado {{ ahora|date:"d/m/Y H:i" }}
+      {% if categoria_id %}· Categoría filtrada{% endif %}
+      {% if almacen_id %}· Almacén filtrado{% endif %}
+    </div>
+  </div>
+  <div class="marca">BizMaster<small>Inventario · {{ totales.productos }} productos</small></div>
+</div>
+
+{% for cat in categorias %}
+<div class="cat">
+  <h2>{{ cat.categoria.nombre|default:"Sin categoría" }} ({{ cat.productos|length }})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Producto</th>
+        <th>Stock POS</th>
+        {% if mostrar_almacen %}<th>Stock Almacén</th>{% endif %}
+        <th>Stock Total</th>
+        <th>Costo</th>
+        <th>Precio</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in cat.productos %}
+      <tr>
+        <td>
+          <div class="prod">
+            {% if p.imagen %}<img class="thumb" src="{{ p.imagen }}" alt="">{% endif %}
+            <div>
+              <span class="nombre">{{ p.producto.nombre }}</span>
+              {% if p.producto.codigo %}<span class="codigo">{{ p.producto.codigo }}</span>{% endif %}
+            </div>
+          </div>
+        </td>
+        <td class="mono">{{ p.stock_pos|floatformat:3 }}</td>
+        {% if mostrar_almacen %}<td class="mono">{{ p.stock_almacen|floatformat:3 }}</td>{% endif %}
+        <td class="mono total-col">{{ p.stock_total|floatformat:3 }}</td>
+        <td class="mono">${{ p.costo|floatformat:2 }}</td>
+        <td class="mono precio">${{ p.precio|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% empty %}
+<p>No hay productos para mostrar.</p>
+{% endfor %}
+
+<table class="totales">
+  <tr>
+    <td>Total general ({{ totales.productos }} productos)</td>
+    <td class="mono">{{ totales.pos|floatformat:3 }}</td>
+    {% if mostrar_almacen %}<td class="mono">{{ totales.almacen|floatformat:3 }}</td>{% endif %}
+    <td class="mono">{{ totales.total|floatformat:3 }}</td>
+    <td colspan="2"></td>
+  </tr>
+</table>
+
+<div class="pie">BizMaster · Listado generado automáticamente · {{ ahora|date:"d/m/Y H:i" }}</div>
+
+</body>
+</html>

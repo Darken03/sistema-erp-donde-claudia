@@ -13,6 +13,7 @@ urlpatterns = [
     # Productos (solo admin)
     path('productos/codigos-barras/', views.productos_codigos_barras, name='productos_codigos_barras'),
     path('productos/', views.producto_lista, name='producto_lista'),
+    path('productos/listado/imprimir/', views.productos_listado_imprimir, name='productos_listado_imprimir'),
     path('productos/crear/', views.producto_crear, name='producto_crear'),
     path('productos/<int:pk>/', views.producto_detalle, name='producto_detalle'),
     path('productos/<int:pk>/editar/', views.producto_editar, name='producto_editar'),

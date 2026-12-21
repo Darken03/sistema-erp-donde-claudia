@@ -302,6 +302,9 @@ def dashboard(request):
             'total_vendido_fmt': vendido_fmt,
         })
 
+    categorias_inv, totales_inv = _listado_inventario_productos(
+        request.GET.get('categoria') or None,
+        request.GET.get('almacen') or None)
     context = {
         'total_productos': total_productos,
         'stock_bajo': stock_bajo,
@@ -311,8 +314,96 @@ def dashboard(request):
         'ganancias_hoy': ganancias_hoy,
         'empleados_en_turno': empleados_en_turno,
         'top_productos': top_productos,
+        'categorias_inv': categorias_inv,
+        'totales_inv': totales_inv,
+        'mostrar_almacen': modo_actual() != 'solo_pos',
+        'categorias_todas': Categoria.objects.all().order_by('nombre'),
+        'almacenes': Almacen.activos(),
+        'categoria_id': request.GET.get('categoria') or '',
+        'almacen_id': request.GET.get('almacen') or '',
     }
     return render(request, 'core/dashboard.html', context)
+
+
+def _listado_inventario_productos(categoria_id=None, almacen_id=None):
+    """Productos agrupados por categoría con stock POS, almacén y total.
+
+    Stock POS = Producto.stock (existencia del punto de venta).
+    Stock almacén = suma de AlmacenStock (del almacén elegido, o de todos).
+    Incluye imagen, costo y precio del sistema para la impresión.
+    """
+    from collections import defaultdict
+
+    productos = Producto.objects.filter(activo=True).select_related(
+        'categoria').order_by('categoria__nombre', 'nombre')
+    if categoria_id:
+        productos = productos.filter(categoria_id=categoria_id)
+
+    almacen = None
+    if almacen_id:
+        almacen = Almacen.objects.filter(pk=almacen_id, activo=True).first()
+    stocks = AlmacenStock.objects.all()
+    if almacen is not None:
+        from django.db.models import Q as _Q
+        stocks = stocks.filter(_Q(almacen=almacen) | _Q(almacen__isnull=True))
+    por_producto = defaultdict(lambda: Decimal('0'))
+    for s in stocks:
+        por_producto[s.producto_id] += Decimal(str(s.cantidad or 0))
+
+    categorias = []
+    categoria_actual = None
+    totales = {'productos': 0, 'pos': Decimal('0'),
+               'almacen': Decimal('0'), 'total': Decimal('0')}
+    for p in productos:
+        cat = p.categoria
+        if categoria_actual is None or (cat.pk if cat else None) != categoria_actual:
+            categoria_actual = cat.pk if cat else None
+            categorias.append({
+                'categoria': cat,
+                'productos': [],
+            })
+        stock_pos = Decimal(str(p.stock or 0))
+        stock_almacen = por_producto.get(p.pk, Decimal('0'))
+        imagen = ''
+        try:
+            if p.imagen:
+                imagen = p.imagen.url
+        except Exception:
+            imagen = ''
+        fila = {
+            'producto': p,
+            'imagen': imagen,
+            'stock_pos': stock_pos,
+            'stock_almacen': stock_almacen,
+            'stock_total': stock_pos + stock_almacen,
+            'costo': p.precio_compra,
+            'precio': p.precio_venta,
+        }
+        categorias[-1]['productos'].append(fila)
+        totales['productos'] += 1
+        totales['pos'] += stock_pos
+        totales['almacen'] += stock_almacen
+        totales['total'] += fila['stock_total']
+    return categorias, totales
+
+
+@requiere_admin
+def productos_listado_imprimir(request):
+    """Listado imprimible de productos por categoría con existencias."""
+    categoria_id = request.GET.get('categoria') or None
+    almacen_id = request.GET.get('almacen') or None
+    categorias, totales = _listado_inventario_productos(
+        categoria_id, almacen_id)
+    return render(request, 'core/productos_listado_imprimir.html', {
+        'categorias': categorias,
+        'totales': totales,
+        'categorias_todas': Categoria.objects.all().order_by('nombre'),
+        'almacenes': Almacen.activos(),
+        'categoria_id': categoria_id,
+        'almacen_id': almacen_id,
+        'mostrar_almacen': modo_actual() != 'solo_pos',
+        'ahora': timezone.localtime(),
+    })
 
 
 # ============================================================
