@@ -100,6 +100,12 @@ del bono. La regla es **1% de las ventas del día de cada cajera cuando
 superan 200.000** (configurable con `BONO_VENTAS_UMBRAL` y
 `BONO_VENTAS_PORCENTAJE`).
 
+**Criterio de devengado:** las deudas de PRODUCTO se contabilizan como venta
+y utilidad el día que se entregan ( `Deuda.monto − cantidad_base ×
+costo_unitario_base` ). Los abonos posteriores se muestran como «cobranzas»
+pero **no vuelven a sumar utilidad**. Las deudas de DINERO no son venta.
+El bono incluye las ventas fiadas registradas por cada cajera.
+
 ```bash
 python manage.py actualizar_ganancias                 # hoy
 python manage.py actualizar_ganancias --dias 30       # últimos 30 días

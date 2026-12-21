@@ -1,13 +1,21 @@
 """Cálculo del registro diario de ganancias y del bono por cajera.
 
-Ganancia real = ventas cobradas − costo de lo vendido (costo_unitario_base
-congelado en cada detalle) − gastos del día. Todo por fecha LOCAL para no
-perder las operaciones de la noche cubana.
+CRITERIO DE DEVENGADO: la utilidad se reconoce cuando se entrega la
+mercancía, no cuando se cobra.
 
-Bono: si una cajera vende más de BONO_VENTAS_UMBRAL en el día, recibe
-BONO_VENTAS_PORCENTAJE sobre el total de SUS ventas (por defecto 1% sobre
-200.000). Si no supera el umbral, bono = 0.
+- Venta de contado: ingreso + costo (costo_unitario_base del detalle).
+- Deuda de PRODUCTO: es una venta a crédito. El día que se registra cuenta
+  como ingreso (`Deuda.monto`) y se le descuenta su costo
+  (`cantidad_base × costo_unitario_base`). Genera utilidad real ese día.
+- Abono cobrado después: NO es ingreso nuevo; solo convierte cuenta por
+  cobrar en efectivo. Se muestra como «cobranzas» informativo.
+- Deuda de DINERO: no es venta (préstamo/anticipo), no genera utilidad.
+
+Todo se filtra por fecha LOCAL para no perder las operaciones de la noche.
+Bono: 1% de las ventas del día de cada cajera si supera 200.000 (incluye
+sus ventas fiadas).
 """
+from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal as D
 
@@ -18,7 +26,8 @@ from django.utils import timezone
 
 from .fechas import rango_fecha_local
 from .models import (
-    BonoCajeraDiario, DetalleVenta, Empleado, GananciaDiaria, Gasto, Venta,
+    AbonoDeuda, BonoCajeraDiario, Deuda, DetalleVenta, Empleado,
+    GananciaDiaria, Gasto, Venta,
 )
 
 
@@ -39,7 +48,7 @@ def calcular_dia(fecha, aplicar=True):
         cambio=Sum('cambio'),
         n=Count('id'),
     )
-    total = _d(agg['total'])
+    total_contado = _d(agg['total'])
     num_ventas = agg['n'] or 0
     efectivo = _d(agg['ef'])
     transferencia = _d(agg['tr'])
@@ -54,24 +63,67 @@ def calcular_dia(fecha, aplicar=True):
     ))['c'] or D('0')
     costo = _d(costo)
 
+    # Ventas a crédito (devengado): se cuentan al registrar la deuda.
+    fiadas_qs = Deuda.objects.filter(
+        fecha_registro__gte=inicio, fecha_registro__lte=fin,
+        tipo='producto')
+    fiadas_agg = fiadas_qs.aggregate(
+        monto=Sum('monto'),
+        costo=Sum(
+            F('cantidad_base') * F('costo_unitario_base'),
+            output_field=DecimalField(max_digits=14, decimal_places=2)),
+        n=Count('id'),
+    )
+    ventas_fiadas = _d(fiadas_agg['monto'])
+    costo_fiado = _d(fiadas_agg['costo'])
+    num_fiadas = fiadas_agg['n'] or 0
+    ganancia_fiada = ventas_fiadas - costo_fiado
+
+    total = total_contado + ventas_fiadas
+    costo_ventas = costo + costo_fiado
+
+    # Cobros de deudas: informativos, NO suman utilidad (ya se devengó).
+    cobranzas = AbonoDeuda.objects.filter(
+        fecha__gte=inicio, fecha__lte=fin
+    ).aggregate(t=Sum('monto'))['t']
+    cobranzas = _d(cobranzas)
+    deuda_total = Deuda.objects.filter(
+        fecha_registro__lte=fin).aggregate(t=Sum('monto'))['t']
+    abono_total = AbonoDeuda.objects.filter(
+        fecha__lte=fin).aggregate(t=Sum('monto'))['t']
+    deuda_pendiente = max(
+        D('0'), _d(deuda_total) - _d(abono_total))
+
     gastos = Gasto.objects.filter(
         fecha_gasto__gte=inicio, fecha_gasto__lte=fin
     ).aggregate(t=Sum(F('cantidad_efectivo') + F('cantidad_transferencia')))['t']
     gastos = _d(gastos)
 
-    bruta = total - costo
+    bruta = total - costo_ventas
     neta = bruta - gastos
-    ticket = (total / num_ventas) if num_ventas else D('0')
+    num_operaciones = num_ventas + num_fiadas
+    ticket = (total / num_operaciones) if num_operaciones else D('0')
     margen = ((bruta / total) * 100) if total else D('0')
     canceladas = ventas_qs.filter(cancelada=True).count()
 
     umbral = D(settings.BONO_VENTAS_UMBRAL)
     porcentaje = D(settings.BONO_VENTAS_PORCENTAJE)
 
-    # Estudio por cajera sobre SUS ventas del día (fecha local).
-    por_cajera = list(activas.values('cajero_id').annotate(
-        total=Sum('total'), n=Count('id')).order_by('-total'))
-    user_ids = [f['cajero_id'] for f in por_cajera if f['cajero_id']]
+    # Estudio por cajera: ventas de contado + ventas fiadas que registró.
+    ventas_usuario = defaultdict(lambda: {'total': D('0'), 'n': 0})
+    for fila in activas.values('cajero_id').annotate(
+            total=Sum('total'), n=Count('id')):
+        if fila['cajero_id']:
+            ventas_usuario[fila['cajero_id']]['total'] += _d(fila['total'])
+            ventas_usuario[fila['cajero_id']]['n'] += fila['n']
+    for fila in fiadas_qs.values('registrada_por_id').annotate(
+            total=Sum('monto'), n=Count('id')):
+        uid = fila['registrada_por_id']
+        if uid:
+            ventas_usuario[uid]['total'] += _d(fila['total'])
+            ventas_usuario[uid]['n'] += fila['n']
+
+    user_ids = list(ventas_usuario)
     usuarios = {u.pk: u for u in User.objects.filter(pk__in=user_ids)}
     empleados = {
         e.user_id: e for e in Empleado.objects.filter(user_id__in=user_ids)
@@ -79,23 +131,24 @@ def calcular_dia(fecha, aplicar=True):
 
     bonos = []
     bono_total = D('0')
-    for fila in por_cajera:
-        user = usuarios.get(fila['cajero_id'])
-        emp = empleados.get(fila['cajero_id'])
+    for uid, datos in sorted(
+            ventas_usuario.items(), key=lambda kv: kv[1]['total'], reverse=True):
+        user = usuarios.get(uid)
+        emp = empleados.get(uid)
         if emp is not None:
             nombre = emp.nombre_completo
         elif user is not None:
             nombre = (user.get_full_name() or user.username).strip()
         else:
             nombre = 'Cajera eliminada'
-        vendido = _d(fila['total'])
+        vendido = datos['total']
         bono = (vendido * porcentaje) if vendido > umbral else D('0')
         bono_total += bono
         bonos.append({
             'empleado': emp,
             'empleado_nombre': nombre,
             'total_ventas': vendido,
-            'num_ventas': fila['n'],
+            'num_ventas': datos['n'],
             'supera': vendido > umbral,
             'bono': bono,
         })
@@ -105,10 +158,16 @@ def calcular_dia(fecha, aplicar=True):
         'num_ventas': num_ventas,
         'num_canceladas': canceladas,
         'total_ventas': total,
+        'ventas_contado': total_contado,
+        'ventas_fiadas': ventas_fiadas,
+        'cobranzas_deudas': cobranzas,
+        'deuda_pendiente': deuda_pendiente,
         'efectivo': efectivo,
         'transferencia': transferencia,
         'cambio': cambio,
-        'costo_ventas': costo,
+        'costo_ventas': costo_ventas,
+        'costo_fiado': costo_fiado,
+        'ganancia_fiada': ganancia_fiada,
         'ganancia_bruta': bruta,
         'gastos': gastos,
         'ganancia_neta': neta,

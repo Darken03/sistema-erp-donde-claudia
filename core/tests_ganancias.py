@@ -10,8 +10,8 @@ from django.utils import timezone
 from .fechas import rango_fecha_local
 from .ganancias import calcular_dia
 from .models import (
-    BonoCajeraDiario, DetalleVenta, Empleado, GananciaDiaria, Gasto,
-    PerfilUsuario, Producto, Venta,
+    AbonoDeuda, BonoCajeraDiario, Deuda, Deudor, DetalleVenta, Empleado,
+    GananciaDiaria, Gasto, PerfilUsuario, Producto, Venta,
 )
 
 
@@ -99,3 +99,72 @@ class GananciasDiariasTest(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Bono por cajera')
         self.assertContains(r, '2500')
+
+
+class GananciasDeudasTest(TestCase):
+    """Devengado: la deuda de producto es venta el día que se entrega."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='cajeroDeuda', password='x')
+        PerfilUsuario.objects.filter(user=self.user).update(rol='cajero')
+        self.user.refresh_from_db()
+        self.empleado = Empleado.objects.create(
+            user=self.user, salario=0, activo=True)
+        self.deudor = Deudor.objects.create(nombre='Cliente', apellido='Deuda')
+        self.producto = Producto.objects.create(
+            nombre='Producto Fiado', unidad_medida='unidades',
+            precio_compra=D('100'), precio_venta=D('200'), stock=D('20'))
+        self.hoy = timezone.localdate()
+
+    def _deuda_producto(self, monto, cantidad_base=1, costo=100):
+        return Deuda.objects.create(
+            numero_deuda=Deuda.generar_numero(), deudor=self.deudor,
+            tipo='producto', producto=self.producto,
+            cantidad=D(str(cantidad_base)), cantidad_base=D(str(cantidad_base)),
+            precio_unitario=D('200'), costo_unitario_base=D(str(costo)),
+            monto=D(str(monto)), registrada_por=self.user)
+
+    def test_deuda_de_producto_es_venta_y_utilidad_al_registrarse(self):
+        self._deuda_producto(200)
+        datos = calcular_dia(self.hoy)
+        self.assertEqual(datos['total_ventas'], D('200'))
+        self.assertEqual(datos['ventas_fiadas'], D('200'))
+        self.assertEqual(datos['costo_fiado'], D('100'))
+        self.assertEqual(datos['ganancia_fiada'], D('100'))
+        self.assertEqual(datos['ganancia_neta'], D('100'))
+        self.assertEqual(datos['deuda_pendiente'], D('200'))
+
+    def test_abono_no_vuelve_a_contar_utilidad(self):
+        deuda = self._deuda_producto(200)
+        AbonoDeuda.objects.create(
+            deuda=deuda, monto=D('200'), metodo='efectivo',
+            registrada_por=self.user)
+        datos = calcular_dia(self.hoy)
+        self.assertEqual(datos['total_ventas'], D('200'))
+        self.assertEqual(datos['ganancia_neta'], D('100'))
+        self.assertEqual(datos['cobranzas_deudas'], D('200'))
+        self.assertEqual(datos['deuda_pendiente'], D('0'))
+
+    def test_deuda_de_dinero_no_genera_utilidad(self):
+        Deuda.objects.create(
+            numero_deuda=Deuda.generar_numero(), deudor=self.deudor,
+            tipo='dinero', monto=D('500'), registrada_por=self.user)
+        datos = calcular_dia(self.hoy)
+        self.assertEqual(datos['total_ventas'], D('0'))
+        self.assertEqual(datos['ganancia_neta'], D('0'))
+        self.assertEqual(datos['deuda_pendiente'], D('500'))
+
+    def test_bono_incluye_ventas_fiadas_de_la_cajera(self):
+        v = Venta.objects.create(
+            numero_venta='VTA-DEU-1', cajero=self.user,
+            subtotal=D('190000'), total=D('190000'), metodo_pago='efectivo',
+            monto_recibido=D('190000'), cambio=D('0'))
+        inicio, _ = rango_fecha_local(self.hoy)
+        Venta.objects.filter(pk=v.pk).update(fecha_venta=inicio + timedelta(hours=12))
+        self._deuda_producto(30000)
+        datos = calcular_dia(self.hoy)
+        self.assertEqual(datos['total_ventas'], D('220000'))
+        self.assertEqual(datos['bono_total'], D('2200'))
+        self.assertEqual(
+            BonoCajeraDiario.objects.get(fecha=self.hoy).total_ventas,
+            D('220000'))

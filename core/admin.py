@@ -4,7 +4,8 @@ from .models import Producto, Categoria, PerfilUsuario, Venta, DetalleVenta, Emp
 
 @admin.register(GananciaDiaria)
 class GananciaDiariaAdmin(admin.ModelAdmin):
-    list_display = ['fecha', 'total_ventas', 'ganancia_bruta', 'gastos',
+    list_display = ['fecha', 'total_ventas', 'ventas_fiadas', 'ganancia_fiada',
+                    'cobranzas_deudas', 'ganancia_bruta', 'gastos',
                     'ganancia_neta', 'bono_total', 'actualizado']
     ordering = ['-fecha']
 

@@ -5079,6 +5079,9 @@ def _crear_deuda(deudor, tipo, usuario, monto=None, producto=None, cantidad=1, m
         cantidad=cantidad if tipo == 'producto' else 1,
         cantidad_base=cantidad_base if tipo == 'producto' else 0,
         precio_unitario=precio,
+        costo_unitario_base=(
+            producto.precio_compra or Decimal('0') if tipo == 'producto'
+            else Decimal('0')),
         monto=monto,
         motivo=(motivo or '').strip(),
         fecha_pago=fecha_pago,
@@ -7754,7 +7757,12 @@ def ganancias_lista(request):
         gastos=Sum('gastos'),
         bonos=Sum('bono_total'),
         ventas=Sum('num_ventas'),
+        fiadas=Sum('ventas_fiadas'),
+        ganancia_fiada=Sum('ganancia_fiada'),
+        cobranzas=Sum('cobranzas_deudas'),
     )
+    ultimo = registros.first()
+    resumen['pendiente'] = ultimo.deuda_pendiente if ultimo else Decimal('0')
     bonos = BonoCajeraDiario.objects.filter(
         fecha__gte=desde, fecha__lte=hasta
     ).select_related('empleado').order_by('-fecha', '-bono')

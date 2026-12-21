@@ -904,10 +904,16 @@ class GananciaDiaria(models.Model):
     num_ventas = models.IntegerField(default=0)
     num_canceladas = models.IntegerField(default=0)
     total_ventas = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    ventas_contado = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    ventas_fiadas = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    cobranzas_deudas = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    deuda_pendiente = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     efectivo = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     transferencia = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     cambio = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     costo_ventas = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    costo_fiado = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    ganancia_fiada = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     ganancia_bruta = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     gastos = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     ganancia_neta = models.DecimalField(max_digits=14, decimal_places=2, default=0)
@@ -1011,6 +1017,10 @@ class Deuda(models.Model):
     # Cantidad convertida a UNIDAD BASE para descontar inventario (cantidad x factor).
     cantidad_base = models.DecimalField(max_digits=12, decimal_places=3, default=0)
     precio_unitario = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Foto del costo al entregar la mercancía (para calcular la utilidad real
+    # de la venta fiada aunque el precio de compra cambie después).
+    costo_unitario_base = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0)
     monto = models.DecimalField(max_digits=12, decimal_places=2)
     motivo = models.CharField(max_length=255, blank=True, default='')
     fecha_pago = models.DateField(null=True, blank=True)

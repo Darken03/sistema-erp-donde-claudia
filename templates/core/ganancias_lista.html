@@ -59,6 +59,21 @@
         <h3 class="mb-0 mono">${{ resumen.bonos|default:0|floatformat:2 }}</h3>
         <small class="text-muted">{{ porcentaje|floatformat:0 }}% sobre ventas &gt; ${{ umbral|floatformat:0 }}</small>
     </div></div></div>
+    <div class="col-6 col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Ventas fiadas (devengado)</h6>
+        <h3 class="mb-0 mono">${{ resumen.fiadas|default:0|floatformat:2 }}</h3>
+        <small class="text-muted">Utilidad fiada: ${{ resumen.ganancia_fiada|default:0|floatformat:2 }}</small>
+    </div></div></div>
+    <div class="col-6 col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Cobranzas de deudas</h6>
+        <h3 class="mb-0 mono">${{ resumen.cobranzas|default:0|floatformat:2 }}</h3>
+        <small class="text-muted">No suman utilidad: ya se devengó</small>
+    </div></div></div>
+    <div class="col-6 col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Deuda pendiente (hoy)</h6>
+        <h3 class="mb-0 mono">${{ resumen.pendiente|default:0|floatformat:2 }}</h3>
+        <small class="text-muted">Por cobrar acumulado</small>
+    </div></div></div>
 </div>
 
 <h5 class="mb-3"><i class="bi bi-calendar3 me-1"></i> Detalle por día</h5>
@@ -66,7 +81,8 @@
     <div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
             <thead><tr>
-                <th>Fecha</th><th class="text-end">Ventas</th><th class="text-end">#</th>
+                <th>Fecha</th><th class="text-end">Ventas</th><th class="text-end">Fiadas</th>
+                <th class="text-end">Cobranzas</th><th class="text-end">#</th>
                 <th class="text-end">Efectivo</th><th class="text-end">Transferencia</th>
                 <th class="text-end">Costo</th><th class="text-end">Bruta</th>
                 <th class="text-end">Gastos</th><th class="text-end">Neta</th>
@@ -77,6 +93,8 @@
                 <tr>
                     <td><a href="{% url 'core:ganancia_detalle' r.fecha|date:'Y-m-d' %}">{{ r.fecha|date:'d/m/Y' }}</a></td>
                     <td class="text-end mono">${{ r.total_ventas|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ r.ventas_fiadas|floatformat:2 }}</td>
+                    <td class="text-end mono">${{ r.cobranzas_deudas|floatformat:2 }}</td>
                     <td class="text-end">{{ r.num_ventas }}</td>
                     <td class="text-end mono">${{ r.efectivo|floatformat:2 }}</td>
                     <td class="text-end mono">${{ r.transferencia|floatformat:2 }}</td>
@@ -89,7 +107,7 @@
                     <td><a href="{% url 'core:ganancia_detalle' r.fecha|date:'Y-m-d' %}" class="btn btn-sm btn-outline-secondary">Ver</a></td>
                 </tr>
             {% empty %}
-                <tr><td colspan="12" class="text-center text-muted py-4">Sin registros. Pulsa «Actualizar» para generarlos.</td></tr>
+                <tr><td colspan="14" class="text-center text-muted py-4">Sin registros. Pulsa «Actualizar» para generarlos.</td></tr>
             {% endfor %}
             </tbody>
         </table>

@@ -42,6 +42,19 @@
             <div class="col-6 col-md-3"><strong>Cambio devuelto</strong><div class="mono">${{ actual.cambio|floatformat:2 }}</div></div>
             <div class="col-6 col-md-3"><strong>Ticket promedio</strong><div class="mono">${{ actual.ticket_promedio|floatformat:2 }}</div></div>
         </div>
+        <hr>
+        <h6 class="mb-3"><i class="bi bi-credit-card me-1"></i> Ventas a crédito (devengado)</h6>
+        <div class="alert alert-info small">
+            La deuda de producto cuenta como venta y utilidad <strong>el día que se registra</strong>,
+            no cuando se cobra. Los abonos son solo cobranzas y no vuelven a sumar utilidad.
+        </div>
+        <div class="row g-3">
+            <div class="col-6 col-md-3"><strong>Ventas fiadas</strong><div class="mono">${{ actual.ventas_fiadas|floatformat:2 }}</div></div>
+            <div class="col-6 col-md-3"><strong>Costo fiado</strong><div class="mono">${{ actual.costo_fiado|floatformat:2 }}</div></div>
+            <div class="col-6 col-md-3"><strong>Utilidad fiada</strong><div class="mono text-success">${{ actual.ganancia_fiada|floatformat:2 }}</div></div>
+            <div class="col-6 col-md-3"><strong>Cobranzas del día</strong><div class="mono">${{ actual.cobranzas_deudas|floatformat:2 }}</div></div>
+            <div class="col-6 col-md-3"><strong>Deuda pendiente al cierre</strong><div class="mono">${{ actual.deuda_pendiente|floatformat:2 }}</div></div>
+        </div>
     </div>
 </div>
 
