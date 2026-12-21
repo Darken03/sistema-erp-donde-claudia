@@ -4,6 +4,7 @@ from decimal import Decimal as D
 
 from django.contrib.auth.models import User
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from .fechas import rango_fecha_local
@@ -81,3 +82,20 @@ class GananciasDiariasTest(TestCase):
         self.assertEqual(
             BonoCajeraDiario.objects.filter(fecha=self.hoy).count(), 1)
         self.assertEqual(GananciaDiaria.objects.filter(fecha=self.hoy).count(), 1)
+
+    def test_vista_detalle_acepta_la_fecha_de_la_url(self):
+        admin = User.objects.create_user(username='adminGan', password='x')
+        PerfilUsuario.objects.filter(user=admin).update(rol='admin')
+        admin.refresh_from_db()
+        admin.is_staff = True
+        admin.is_superuser = True
+        admin.save()
+        self._venta(250000, 'VTA-GAN-5')
+        calcular_dia(self.hoy)
+
+        self.client.login(username='adminGan', password='x')
+        r = self.client.get(reverse(
+            'core:ganancia_detalle', args=[self.hoy.isoformat()]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Bono por cajera')
+        self.assertContains(r, '2500')

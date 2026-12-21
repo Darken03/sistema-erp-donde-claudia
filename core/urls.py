@@ -64,7 +64,7 @@ urlpatterns = [
     # Ganancias diarias y bono por cajera
     path('ganancias/', views.ganancias_lista, name='ganancias_lista'),
     path('ganancias/actualizar/', views.ganancias_actualizar, name='ganancias_actualizar'),
-    path('ganancias/<str:fecha>/', views.ganancia_detalle, name='ganancia_detalle'),
+    path('ganancias/<str:fecha_str>/', views.ganancia_detalle, name='ganancia_detalle'),
     # Gastos
     path('gastos/', views.gasto_lista, name='gasto_lista'),
     path('gastos/crear/', views.gasto_crear, name='gasto_crear'),
