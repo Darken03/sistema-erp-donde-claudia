@@ -14,9 +14,12 @@
   .no-print select, .no-print button, .no-print a { padding:8px 12px; font-size:13px; }
   .no-print button { cursor:pointer; background:#6f53d9; color:#fff; border:0; border-radius:5px; }
   .no-print a { color:#4b3aa6; }
-  .cat { margin-top:20px; break-inside:avoid; }
+  .cat { margin-top:20px; }
+  .cat:last-of-type { margin-bottom:0; }
   .cat h2 { font-size:15px; background:#eee; color:#333; padding:8px 10px; margin:0 0 6px; border-radius:4px; }
   table { width:100%; border-collapse:collapse; }
+  thead { display:table-header-group; }
+  tr { break-inside:avoid; page-break-inside:avoid; }
   th, td { border:1px solid #bbb; padding:8px 10px; text-align:right; vertical-align:middle; }
   th { background:#f5f5f5; font-size:11px; text-transform:uppercase; letter-spacing:.03em; }
   th:first-child, td:first-child { text-align:left; }
@@ -30,9 +33,10 @@
   @media print {
     body { padding:0; font-size:11px; }
     .no-print { display:none !important; }
-    .cat { break-inside:avoid; }
+    .cat h2 { break-after:avoid; page-break-after:avoid; }
     .thumb { width:48px; height:48px; }
-    @page { margin:12mm; }
+    thead { display:table-header-group; }
+    @page { size:A4 portrait; margin:10mm; }
   }
 </style>
 </head>
