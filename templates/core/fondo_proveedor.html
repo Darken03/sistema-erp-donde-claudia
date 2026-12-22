@@ -34,20 +34,25 @@
 {% else %}
 <div class="alert alert-info">
     Categoría fijada: <strong>{{ categoria.nombre }}</strong> ·
-    El 100% de sus ventas se acumula aquí. Las ventas siguen contando
-    normalmente en Ganancias; este fondo controla el dinero a entregar al proveedor.
+    El 100% de sus ventas se acumula aquí. Si un producto de esta categoría
+    se entrega <strong>a deuda</strong>, entra al fondo solo cuando el cliente
+    <strong>abona</strong> esa deuda. Las ventas siguen contando normalmente en Ganancias.
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-        <h6 class="text-muted mb-1">Ventas acumuladas</h6>
-        <h3 class="mb-0 mono">${{ total_ingresos|floatformat:2 }}</h3>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Ventas</h6>
+        <h3 class="mb-0 mono">${{ total_ventas|floatformat:2 }}</h3>
     </div></div></div>
-    <div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Abonos de deudas</h6>
+        <h3 class="mb-0 mono">${{ total_abonos|floatformat:2 }}</h3>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
         <h6 class="text-muted mb-1">Retirado</h6>
         <h3 class="mb-0 mono">${{ total_retiros|floatformat:2 }}</h3>
     </div></div></div>
-    <div class="col-md-4"><div class="card border-success shadow-sm h-100"><div class="card-body">
+    <div class="col-6 col-lg-3"><div class="card border-success shadow-sm h-100"><div class="card-body">
         <h6 class="text-muted mb-1">Saldo a entregar</h6>
         <h3 class="mb-0 mono text-success">${{ saldo|floatformat:2 }}</h3>
     </div></div></div>
@@ -78,49 +83,50 @@
 </div>
 
 {% if ver_historico %}
-<h5 class="mb-3"><i class="bi bi-clock-history me-1"></i> Histórico de ventas de la categoría</h5>
+<h5 class="mb-3"><i class="bi bi-clock-history me-1"></i> Histórico de entradas al fondo</h5>
 <div class="card border-0 shadow-sm mb-4">
     <div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
             <thead class="table-light">
                 <tr>
-                    <th>Venta</th>
                     <th>Fecha</th>
-                    <th>Producto</th>
-                    <th class="text-end">Cant.</th>
+                    <th>Origen</th>
+                    <th>Detalle</th>
                     <th class="text-end">Monto al fondo</th>
                 </tr>
             </thead>
             <tbody>
-            {% for d in ingresos %}
+            {% for i in ingresos %}
                 <tr>
-                    <td>{{ d.venta.numero_venta }}</td>
-                    <td>{{ d.venta.fecha_venta|date:"d/m/Y H:i" }}</td>
-                    <td>{{ d.producto.nombre }}</td>
-                    <td class="text-end mono">{{ d.cantidad|floatformat:3 }}</td>
-                    <td class="text-end mono fw-bold">${{ d.subtotal|floatformat:2 }}</td>
+                    <td>{{ i.fecha|date:"d/m/Y H:i" }}</td>
+                    <td>
+                        {% if i.tipo == 'abono' %}<span class="badge bg-info text-dark">Abono</span>{% endif %}
+                        {{ i.origen }}
+                    </td>
+                    <td>{{ i.descripcion }}</td>
+                    <td class="text-end mono fw-bold">${{ i.monto|floatformat:2 }}</td>
                 </tr>
             {% empty %}
-                <tr><td colspan="5" class="text-center text-muted py-4">Sin ventas de esta categoría.</td></tr>
+                <tr><td colspan="4" class="text-center text-muted py-4">Sin entradas de esta categoría.</td></tr>
             {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
 {% else %}
-<h5 class="mb-3"><i class="bi bi-hourglass-split me-1"></i> Ventas pendientes de liquidar ({{ pendientes|length }})</h5>
+<h5 class="mb-3"><i class="bi bi-hourglass-split me-1"></i> Pendientes de liquidar ({{ pendientes|length }})</h5>
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white small text-muted">
-        Los retiros se aplican a las ventas más antiguas primero. Aquí solo aparece lo que aún no se ha pagado al proveedor.
+        Los retiros se aplican a las entradas más antiguas primero. Las deudas de esta categoría
+        aparecen aquí solo cuando el cliente abona. Aquí solo se muestra lo que aún no se pagó al proveedor.
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
             <thead class="table-light">
                 <tr>
-                    <th>Venta</th>
                     <th>Fecha</th>
-                    <th>Producto</th>
-                    <th class="text-end">Cant.</th>
+                    <th>Origen</th>
+                    <th>Detalle</th>
                     <th class="text-end">Monto</th>
                     <th class="text-end">Pendiente</th>
                 </tr>
@@ -128,20 +134,22 @@
             <tbody>
             {% for p in pendientes %}
                 <tr>
-                    <td>{{ p.detalle.venta.numero_venta }}</td>
-                    <td>{{ p.detalle.venta.fecha_venta|date:"d/m/Y H:i" }}</td>
-                    <td>{{ p.detalle.producto.nombre }}</td>
-                    <td class="text-end mono">{{ p.detalle.cantidad|floatformat:3 }}</td>
+                    <td>{{ p.fecha|date:"d/m/Y H:i" }}</td>
+                    <td>
+                        {% if p.tipo == 'abono' %}<span class="badge bg-info text-dark">Abono</span>{% endif %}
+                        {{ p.origen }}
+                    </td>
+                    <td>{{ p.descripcion }}</td>
                     <td class="text-end mono text-muted">${{ p.monto|floatformat:2 }}</td>
                     <td class="text-end mono fw-bold">${{ p.saldo_pendiente|floatformat:2 }}</td>
                 </tr>
             {% empty %}
-                <tr><td colspan="6" class="text-center text-success py-4">Todo está liquidado. No hay saldo pendiente.</td></tr>
+                <tr><td colspan="5" class="text-center text-success py-4">Todo está liquidado. No hay saldo pendiente.</td></tr>
             {% endfor %}
             </tbody>
             <tfoot class="table-light">
                 <tr class="fw-bold">
-                    <td colspan="5">Total pendiente</td>
+                    <td colspan="4">Total pendiente</td>
                     <td class="text-end mono text-success">${{ saldo|floatformat:2 }}</td>
                 </tr>
             </tfoot>

@@ -11,8 +11,9 @@ from django.utils import timezone
 from .fondo import estado_fondo_proveedor
 from .ganancias import calcular_dia
 from .models import (
-    Categoria, ConfiguracionTienda, ConteoRecepcion, DetalleVenta,
-    Empleado, PerfilUsuario, Producto, RetiroFondoProveedor, Turno, Venta,
+    AbonoDeuda, Categoria, ConfiguracionTienda, ConteoRecepcion, Deuda,
+    Deudor, DetalleVenta, Empleado, PerfilUsuario, Producto,
+    RetiroFondoProveedor, Turno, Venta,
 )
 
 
@@ -189,13 +190,54 @@ class FondoProveedorTest(TestCase):
 
         r = self.client.get(reverse('core:fondo_proveedor'))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'Ventas pendientes de liquidar')
+        self.assertContains(r, 'Pendientes de liquidar')
         self.assertContains(r, '600.00')
         self.assertContains(r, 'Ver histórico')
         self.assertNotContains(r, 'VTA-FON-4A')
 
         r = self.client.get(reverse('core:fondo_proveedor'), {'ver': 'historico'})
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'Histórico de ventas')
+        self.assertContains(r, 'Histórico de entradas al fondo')
         self.assertContains(r, 'VTA-FON-4A')
         self.assertContains(r, 'VTA-FON-4B')
+
+    def test_deuda_de_la_categoria_entra_al_fondo_solo_al_abonar(self):
+        deudor = Deudor.objects.create(nombre='Cliente', apellido='Prueba')
+        deuda = Deuda.objects.create(
+            numero_deuda=Deuda.generar_numero(), deudor=deudor,
+            tipo='producto', producto=self.prod_prov,
+            cantidad=D('20'), cantidad_base=D('20'),
+            precio_unitario=D('25'), monto=D('500'),
+            registrada_por=self.cajero)
+        # Aún no se cobra: no debe aparecer en el fondo.
+        estado = estado_fondo_proveedor()
+        self.assertEqual(estado['saldo'], D('0'))
+        self.assertEqual(estado['pendientes'], [])
+
+        AbonoDeuda.objects.create(
+            deuda=deuda, monto=D('200'), metodo='efectivo',
+            registrada_por=self.cajero)
+        estado = estado_fondo_proveedor()
+        self.assertEqual(estado['total_abonos'], D('200'))
+        self.assertEqual(estado['saldo'], D('200'))
+        self.assertEqual(len(estado['pendientes']), 1)
+        self.assertEqual(estado['pendientes'][0]['saldo_pendiente'], D('200'))
+        self.assertEqual(estado['pendientes'][0]['tipo'], 'abono')
+
+        AbonoDeuda.objects.create(
+            deuda=deuda, monto=D('300'), metodo='transferencia',
+            registrada_por=self.cajero)
+        self.assertEqual(estado_fondo_proveedor()['saldo'], D('500'))
+
+    def test_abono_de_otra_categoria_no_entra_al_fondo(self):
+        deudor = Deudor.objects.create(nombre='Otro', apellido='Cliente')
+        deuda = Deuda.objects.create(
+            numero_deuda=Deuda.generar_numero(), deudor=deudor,
+            tipo='producto', producto=self.prod_otro,
+            cantidad=D('5'), cantidad_base=D('5'),
+            precio_unitario=D('10'), monto=D('50'),
+            registrada_por=self.cajero)
+        AbonoDeuda.objects.create(
+            deuda=deuda, monto=D('50'), metodo='efectivo',
+            registrada_por=self.cajero)
+        self.assertEqual(estado_fondo_proveedor()['saldo'], D('0'))
