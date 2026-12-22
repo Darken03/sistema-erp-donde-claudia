@@ -75,6 +75,11 @@
             </div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
+            {% if turno.recepcion %}
+            <a href="{% url 'core:recepcion_detalle' turno.recepcion.pk %}" class="btn btn-outline-info btn-sm">
+                <i class="bi bi-clipboard2-check me-1"></i> Ver recepción
+            </a>
+            {% endif %}
             {% if turno.abierto %}
             <form method="post" action="{% url 'core:turno_forzar_cierre' turno.pk %}"
                   onsubmit="return confirm('¿Forzar el cierre de este turno? Se cerrarán también los arqueos y conteos pendientes, sin ajustar el inventario.');">

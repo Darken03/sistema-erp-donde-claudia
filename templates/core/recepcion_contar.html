@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block title %}Recepción de Productos - BizMaster{% endblock %}
+{% block topbar_text %}Recepción de turno{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h2 class="mb-0"><i class="bi bi-clipboard-check me-2"></i>Recepción de productos</h2>
+    <a href="{% url 'core:mi_panel' %}" class="btn btn-outline-secondary">Mi panel</a>
+</div>
+
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Antes de comenzar a vender debes <strong>contar físicamente</strong> los productos
+    del punto de venta y declarar cuántos hay. El administrador podrá consultar
+    tu declaración para verificar que la recepción esté correcta.
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <strong>Turno #{{ turno.pk }}</strong> ·
+                {{ turno.fecha_apertura|date:"d/m/Y H:i" }} ·
+                {{ producto_count|default:"" }}
+            </div>
+            <input type="search" id="buscarRecepcion" class="form-control form-control-sm w-auto"
+                   placeholder="Buscar producto..." autocomplete="off">
+        </div>
+    </div>
+</div>
+
+<form method="post" id="recepcionForm">
+    {% csrf_token %}
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <strong>Conteo físico ({{ productos|length }} productos)</strong>
+            <small class="text-muted">Escribe 0 si no hay existencia</small>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle" id="tablaRecepcion">
+                <thead class="table-light">
+                    <tr>
+                        <th>Producto</th>
+                        <th>Categoría</th>
+                        <th style="width:160px;" class="text-end">Cantidad contada</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for p, stock in productos %}
+                    <tr class="rec-fila" data-nombre="{{ p.nombre|lower }}">
+                        <td>
+                            <strong>{{ p.nombre }}</strong>
+                            {% if p.codigo %}<br><small class="text-muted">{{ p.codigo }}</small>{% endif %}
+                        </td>
+                        <td>{{ p.categoria.nombre|default:"-" }}</td>
+                        <td class="text-end">
+                            <input type="number" name="cant_{{ p.pk }}" min="0" step="0.001"
+                                   class="form-control form-control-sm text-end rec-input"
+                                   placeholder="0" required>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="3" class="text-center text-muted py-4">No hay productos para contar.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body border-top">
+            <label class="form-label">Nota (opcional)</label>
+            <input type="text" name="nota" class="form-control" maxlength="255"
+                   placeholder="Ej. faltan cajas, producto dañado...">
+            <div class="d-flex justify-content-end mt-3">
+                <button type="submit" class="btn btn-primary btn-lg" id="btnGuardarRecepcion">
+                    <i class="bi bi-check-circle me-1"></i> Completar recepción y entrar al POS
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+(function(){
+  var q = document.getElementById('buscarRecepcion');
+  if (q){
+    q.addEventListener('input', function(){
+      var v = q.value.trim().toLowerCase();
+      document.querySelectorAll('#tablaRecepcion .rec-fila').forEach(function(f){
+        f.style.display = f.dataset.nombre.indexOf(v) >= 0 ? '' : 'none';
+      });
+    });
+  }
+  document.getElementById('recepcionForm').addEventListener('submit', function(){
+    var b = document.getElementById('btnGuardarRecepcion');
+    if (b){ b.disabled = true; b.textContent = 'Guardando...'; }
+  });
+})();
+</script>
+{% endblock %}

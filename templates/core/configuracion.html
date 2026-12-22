@@ -76,6 +76,12 @@
                     {% if form_tienda.logo.errors %}<div class="text-danger small mt-1">{{ form_tienda.logo.errors.0 }}</div>{% endif %}
                     <div class="form-text">Se muestra en el menú lateral y en la pantalla de acceso. Si no hay logo se usa el predeterminado.</div>
                 </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="{{ form_tienda.categoria_fondo.id_for_label }}">Categoría del fondo del proveedor</label>
+                    {{ form_tienda.categoria_fondo }}
+                    {% if form_tienda.categoria_fondo.errors %}<div class="text-danger small mt-1">{{ form_tienda.categoria_fondo.errors.0 }}</div>{% endif %}
+                    <div class="form-text">El 100% de las ventas de los productos de esta categoría se acumula en el fondo para pagar al proveedor desde el Dashboard.</div>
+                </div>
             </div>
         </div>
     </div>

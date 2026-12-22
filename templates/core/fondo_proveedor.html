@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}Fondo del Proveedor - BizMaster{% endblock %}
+{% block topbar_text %}Fondo del proveedor{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h2 class="mb-0"><i class="bi bi-wallet2 me-2"></i>Fondo del proveedor</h2>
+    <a href="{% url 'core:dashboard' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Dashboard
+    </a>
+</div>
+
+{% if not categoria %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Aún no hay una categoría fijada. Ve a
+    <a href="{% url 'core:configuracion' %}?tab=tienda" class="fw-bold">Configuración → Tienda</a>
+    y selecciona <strong>Categoría del fondo del proveedor</strong>.
+</div>
+{% else %}
+<div class="alert alert-info">
+    Categoría fijada: <strong>{{ categoria.nombre }}</strong> ·
+    El 100% de sus ventas se acumula aquí. Las ventas siguen contando
+    normalmente en Ganancias; este fondo controla el dinero a entregar al proveedor.
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Ventas acumuladas</h6>
+        <h3 class="mb-0 mono">${{ total_ingresos|floatformat:2 }}</h3>
+    </div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Retirado</h6>
+        <h3 class="mb-0 mono">${{ total_retiros|floatformat:2 }}</h3>
+    </div></div></div>
+    <div class="col-md-4"><div class="card border-success shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Saldo a entregar</h6>
+        <h3 class="mb-0 mono text-success">${{ saldo|floatformat:2 }}</h3>
+    </div></div></div>
+</div>
+
+<h5 class="mb-3"><i class="bi bi-cash-coin me-1"></i> Retirar dinero para el proveedor</h5>
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">
+            {% csrf_token %}
+            <div class="col-md-4">
+                <label class="form-label">Monto a retirar *</label>
+                <input type="number" name="monto" class="form-control" step="0.01" min="0.01"
+                       max="{{ saldo }}" placeholder="0.00" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Nota (opcional)</label>
+                <input type="text" name="nota" class="form-control" maxlength="255"
+                       placeholder="Ej. Pago a proveedor de botellas">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-success w-100">
+                    <i class="bi bi-arrow-down-circle me-1"></i> Retirar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<h5 class="mb-3"><i class="bi bi-list-ul me-1"></i> Ventas de la categoría</h5>
+<div class="card border-0 shadow-sm mb-4">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Venta</th>
+                    <th>Fecha</th>
+                    <th>Producto</th>
+                    <th class="text-end">Cant.</th>
+                    <th class="text-end">Monto al fondo</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for d in ingresos %}
+                <tr>
+                    <td>{{ d.venta.numero_venta }}</td>
+                    <td>{{ d.venta.fecha_venta|date:"d/m/Y H:i" }}</td>
+                    <td>{{ d.producto.nombre }}</td>
+                    <td class="text-end mono">{{ d.cantidad|floatformat:3 }}</td>
+                    <td class="text-end mono fw-bold">${{ d.subtotal|floatformat:2 }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">Sin ventas de esta categoría.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<h5 class="mb-3"><i class="bi bi-arrow-up-circle me-1"></i> Historial de retiros</h5>
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Fecha</th>
+                    <th class="text-end">Monto</th>
+                    <th>Nota</th>
+                    <th>Registrado por</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in retiros %}
+                <tr>
+                    <td>{{ r.fecha|date:"d/m/Y H:i" }}</td>
+                    <td class="text-end mono fw-bold text-danger">-${{ r.monto|floatformat:2 }}</td>
+                    <td>{{ r.nota|default:"-" }}</td>
+                    <td>{{ r.registrado_por.get_full_name|default:r.registrado_por.username|default:"-" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">Sin retiros registrados.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

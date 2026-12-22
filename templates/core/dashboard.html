@@ -36,26 +36,6 @@ html[data-theme="dark"] .stat-card .sic.amber { background:rgba(245,158,11,.16);
 @media (max-width:1400px) { .stat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:1100px) { .stat-grid, .quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:560px) { .dash-hero { flex-wrap:wrap; } .dash-hero .btn-pos { width:100%; justify-content:center; margin-left:0; } .stat-grid, .quick-grid { grid-template-columns:1fr; } }
-/* Existencias: tabla profesional */
-.inv-card { border:1px solid var(--line) !important; border-radius:18px !important; overflow:hidden; }
-.inv-card .card-header { background:linear-gradient(135deg,#faf9ff,#f3f0ff) !important; border-bottom:1px solid var(--line); padding:14px 18px; }
-html[data-theme="dark"] .inv-card .card-header { background:linear-gradient(135deg,#232331,#1e1e2a) !important; }
-.inv-card .card-header h5 { font-weight:700; letter-spacing:-.01em; }
-.inv-table { font-size:12.5px; }
-.inv-table thead th { background:var(--soft) !important; color:var(--ink-2); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; font-weight:700; border-bottom:2px solid var(--line-strong) !important; white-space:nowrap; }
-.inv-table tbody td { border-bottom:1px solid var(--line) !important; padding:10px 14px; }
-.inv-table tbody tr:hover { background:var(--accent-tint) !important; }
-.inv-table tbody tr:nth-child(even) { background:rgba(0,0,0,.012); }
-.inv-thumb { width:52px; height:52px; object-fit:cover; border-radius:10px; border:1px solid var(--line); background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.06); flex-shrink:0; }
-.inv-prod { display:flex; align-items:center; gap:12px; min-width:230px; }
-.inv-prod-name { font-weight:700; color:var(--ink); line-height:1.2; }
-.inv-prod-code { display:inline-block; margin-top:3px; font-size:10px; font-family:var(--font-mono); color:var(--ink-3); background:var(--soft); padding:1px 6px; border-radius:4px; }
-.inv-cat { display:inline-block; font-size:10.5px; font-weight:700; color:var(--accent); background:var(--accent-tint); padding:4px 9px; border-radius:20px; white-space:nowrap; }
-.inv-num { font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
-.inv-total { font-weight:800; color:var(--accent-dark,var(--accent)); }
-.inv-money { font-family:var(--font-mono); color:var(--ink-2); }
-.inv-table tfoot td { background:var(--soft) !important; border-top:2px solid var(--line-strong) !important; font-weight:800; padding:12px 14px; }
-.inv-empty { width:38px; height:38px; border-radius:10px; background:var(--soft); display:inline-flex; align-items:center; justify-content:center; color:var(--ink-3); }
 </style>
 {% endblock %}
 
@@ -94,96 +74,8 @@ html[data-theme="dark"] .inv-card .card-header { background:linear-gradient(135d
     <a href="{% url 'core:retiro_donacion_lista' %}" class="quick-card"><span class="qic" style="background:#fef3c7;color:#92400e;"><i class="bi bi-gift"></i></span><div><div class="qtitle">Donaciones</div><div class="qsub">Registrar retiro</div></div></a>
     <a href="{% url 'core:submayor_lista' %}" class="quick-card"><span class="qic" style="background:#e0f2fe;color:#0369a1;"><i class="bi bi-journal-text"></i></span><div><div class="qtitle">Submayor</div><div class="qsub">Movimientos</div></div></a>
     <a href="{% url 'core:deuda_lista' %}" class="quick-card"><span class="qic" style="background:var(--danger-soft);color:var(--danger-dark);"><i class="bi bi-cash-stack"></i></span><div><div class="qtitle">Deudas</div><div class="qsub">Cuentas por cobrar</div></div></a>
-</div>
-
-<!-- Existencias por producto (POS y total) -->
-<div class="card inv-card shadow-sm mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-3">
-        <div class="d-flex align-items-center gap-3">
-            <span class="sic purple" style="width:42px;height:42px;"><i class="bi bi-boxes"></i></span>
-            <div>
-                <h5 class="mb-0"><i class="bi bi-boxes me-2"></i>Existencias por Producto</h5>
-                <small class="text-muted">{{ totales_inv.productos }} productos · {{ categorias_inv|length }} categorías</small>
-            </div>
-        </div>
-        <div class="d-flex gap-2 flex-wrap">
-            <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
-                <select name="categoria" class="form-select form-select-sm w-auto">
-                    <option value="">Todas las categorías</option>
-                    {% for c in categorias_todas %}
-                    <option value="{{ c.pk }}" {% if categoria_id == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.nombre }}</option>
-                    {% endfor %}
-                </select>
-                {% if mostrar_almacen %}
-                <select name="almacen" class="form-select form-select-sm w-auto">
-                    <option value="">Todos los almacenes</option>
-                    {% for a in almacenes %}
-                    <option value="{{ a.pk }}" {% if almacen_id == a.pk|stringformat:'s' %}selected{% endif %}>{{ a.nombre }}</option>
-                    {% endfor %}
-                </select>
-                {% endif %}
-                <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-funnel me-1"></i> Filtrar</button>
-            </form>
-            <a href="{% url 'core:productos_listado_imprimir' %}?categoria={{ categoria_id }}&almacen={{ almacen_id }}" class="btn btn-primary btn-sm" target="_blank">
-                <i class="bi bi-printer me-1"></i> Imprimir listado
-            </a>
-        </div>
-    </div>
-    <div class="card-body p-0">
-        <div class="table-responsive" style="max-height:560px; overflow:auto;">
-            <table class="table inv-table mb-0 align-middle">
-                <thead class="sticky-top">
-                    <tr>
-                        <th>Categoría</th>
-                        <th>Producto</th>
-                        <th class="text-end">Stock POS</th>
-                        {% if mostrar_almacen %}<th class="text-end">Stock Almacén</th>{% endif %}
-                        <th class="text-end">Stock Total</th>
-                        <th class="text-end">Costo</th>
-                        <th class="text-end">Precio</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for cat in categorias_inv %}
-                        {% for p in cat.productos %}
-                        <tr>
-                            <td>{% if forloop.parentloop.first %}<span class="inv-cat">{{ cat.categoria.nombre|default:"Sin categoría" }}</span>{% endif %}</td>
-                            <td>
-                                <div class="inv-prod">
-                                    {% if p.imagen %}
-                                    <img class="inv-thumb" src="{{ p.imagen }}" alt="">
-                                    {% else %}
-                                    <span class="inv-empty"><i class="bi bi-image"></i></span>
-                                    {% endif %}
-                                    <div>
-                                        <div class="inv-prod-name">{{ p.producto.nombre }}</div>
-                                        {% if p.producto.codigo %}<span class="inv-prod-code">{{ p.producto.codigo }}</span>{% endif %}
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="text-end inv-num">{{ p.stock_pos|floatformat:3 }}</td>
-                            {% if mostrar_almacen %}<td class="text-end inv-num">{{ p.stock_almacen|floatformat:3 }}</td>{% endif %}
-                            <td class="text-end inv-num inv-total">{{ p.stock_total|floatformat:3 }}</td>
-                            <td class="text-end inv-money">${{ p.costo|floatformat:2 }}</td>
-                            <td class="text-end inv-money fw-semibold">${{ p.precio|floatformat:2 }}</td>
-                        </tr>
-                        {% endfor %}
-                    {% empty %}
-                        <tr><td colspan="{% if mostrar_almacen %}7{% else %}6{% endif %}" class="text-center text-muted py-5">No hay productos activos.</td></tr>
-                    {% endfor %}
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <td colspan="2"><i class="bi bi-info-circle me-1"></i> Total general ({{ totales_inv.productos }} productos)</td>
-                        <td class="text-end inv-num">{{ totales_inv.pos|floatformat:3 }}</td>
-                        {% if mostrar_almacen %}<td class="text-end inv-num">{{ totales_inv.almacen|floatformat:3 }}</td>{% endif %}
-                        <td class="text-end inv-num inv-total">{{ totales_inv.total|floatformat:3 }}</td>
-                        <td colspan="2"></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
+    <a href="{% url 'core:productos_listado_imprimir' %}" class="quick-card"><span class="qic" style="background:#e8e4ff;color:#5b3fd4;"><i class="bi bi-boxes"></i></span><div><div class="qtitle">Existencias</div><div class="qsub">Listado por categoría</div></div></a>
+    <a href="{% url 'core:fondo_proveedor' %}" class="quick-card"><span class="qic" style="background:var(--success-soft);color:var(--success-dark);"><i class="bi bi-wallet2"></i></span><div><div class="qtitle">Fondo del proveedor</div><div class="qsub">{% if fondo.categoria %}{{ fondo.categoria.nombre }} · Saldo: ${{ fondo.saldo|floatformat:2 }}{% else %}Configure la categoría{% endif %}</div></div></a>
 </div>
 
 <!-- Top 5 Productos mas vendidos hoy -->

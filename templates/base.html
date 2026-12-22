@@ -124,6 +124,11 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {% if 'recepcion' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'core:recepcion_lista' %}">
+                            <i class="bi bi-clipboard2-check me-2"></i> Recepciones
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {% if 'configuracion' in request.resolver_match.url_name or 'config_' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'core:configuracion' %}">
                             <i class="bi bi-gear me-2"></i> Configuración
                         </a>

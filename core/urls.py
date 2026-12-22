@@ -131,6 +131,12 @@ urlpatterns = [
     # Revisión admin: arqueos + conteos del turno
     path('arqueos/', views.arqueos_admin, name='arqueos_admin'),
     path('turnos/<int:pk>/revisar/', views.revisar_turno, name='revisar_turno'),
+    # Recepción obligatoria de productos al abrir turno
+    path('recepcion/', views.recepcion_contar, name='recepcion_contar'),
+    path('recepciones/', views.recepcion_lista, name='recepcion_lista'),
+    path('recepciones/<int:pk>/', views.recepcion_detalle, name='recepcion_detalle'),
+    # Fondo de caja de la categoría consignada al proveedor
+    path('fondo-proveedor/', views.fondo_proveedor, name='fondo_proveedor'),
     path('turnos/<int:pk>/arqueo/recontar/', views.arqueo_recontar, name='arqueo_recontar'),
     path('conteos/<int:pk>/decidir/', views.conteo_decidir, name='conteo_decidir'),
     # Ajustes de Inventario

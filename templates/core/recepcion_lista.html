@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block title %}Recepciones de Turno - BizMaster{% endblock %}
+{% block topbar_text %}Recepciones{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h2 class="mb-0"><i class="bi bi-clipboard2-check me-2"></i>Recepciones de turno</h2>
+    <a href="{% url 'core:arqueos_admin' %}" class="btn btn-outline-secondary">Arqueos</a>
+</div>
+
+<div class="alert alert-info">
+    Cada cajera declara físicamente los productos al abrir el turno, antes de vender.
+    Aquí puedes comparar lo declarado con el stock del sistema para detectar errores de recepción.
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Turno</th>
+                    <th>Cajera</th>
+                    <th>Apertura</th>
+                    <th>Declarada</th>
+                    <th class="text-end">Diferencias</th>
+                    <th>Revisión</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in recepciones %}
+                <tr>
+                    <td>#{{ r.turno.pk }}</td>
+                    <td><strong>{{ r.turno.empleado_display }}</strong></td>
+                    <td>{{ r.turno.fecha_apertura|date:"d/m/Y H:i" }}</td>
+                    <td>
+                        {% if r.estado == 'completado' %}
+                            {{ r.declarado_at|date:"d/m/Y H:i" }}
+                        {% else %}
+                            <span class="badge bg-warning text-dark">Pendiente</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if r.estado == 'completado' %}
+                            {% if r.num_diferencias %}
+                                <span class="badge bg-danger">{{ r.num_diferencias }} producto(s)</span>
+                            {% else %}
+                                <span class="badge bg-success">0</span>
+                            {% endif %}
+                        {% else %}-{% endif %}
+                    </td>
+                    <td>
+                        {% if r.conforme is None %}<span class="text-muted">Sin revisar</span>
+                        {% elif r.conforme %}<span class="badge bg-success">Conforme</span>
+                        {% else %}<span class="badge bg-danger">Con diferencias</span>{% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'core:recepcion_detalle' r.pk %}" class="btn btn-sm btn-outline-primary">Ver</a>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">Sin recepciones registradas.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

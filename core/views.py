@@ -25,6 +25,7 @@ from .models import (
     fmt_cantidad_unidad, ArqueoTurno, ConteoCiego, ConteoCiegoLinea,
     DENOMINACIONES_CUP, DENOMINACIONES_CUP_VALOR,
     GananciaDiaria, BonoCajeraDiario,
+    ConteoRecepcion, ConteoRecepcionLinea, RetiroFondoProveedor,
     ALMACEN_PROVEEDOR, almacen_proveedor_nombre, Almacen, ConfiguracionTienda,
     get_almacen_unico, AlmacenStock, AlmacenEntrada, AlmacenTraslado, AlmacenMovimiento,
     PuntoVenta,
@@ -302,9 +303,6 @@ def dashboard(request):
             'total_vendido_fmt': vendido_fmt,
         })
 
-    categorias_inv, totales_inv = _listado_inventario_productos(
-        request.GET.get('categoria') or None,
-        request.GET.get('almacen') or None)
     context = {
         'total_productos': total_productos,
         'stock_bajo': stock_bajo,
@@ -314,14 +312,9 @@ def dashboard(request):
         'ganancias_hoy': ganancias_hoy,
         'empleados_en_turno': empleados_en_turno,
         'top_productos': top_productos,
-        'categorias_inv': categorias_inv,
-        'totales_inv': totales_inv,
-        'mostrar_almacen': modo_actual() != 'solo_pos',
-        'categorias_todas': Categoria.objects.all().order_by('nombre'),
-        'almacenes': Almacen.activos(),
-        'categoria_id': request.GET.get('categoria') or '',
-        'almacen_id': request.GET.get('almacen') or '',
     }
+    from .fondo import estado_fondo_proveedor
+    context['fondo'] = estado_fondo_proveedor()
     return render(request, 'core/dashboard.html', context)
 
 
@@ -1236,15 +1229,22 @@ def turno_abrir(request, pk):
                 'Seleccione el punto de venta del turno '
                 '(obligatorio en el modo multi-POS).')
         else:
-            Turno.objects.create(empleado=empleado, punto_venta=pos)
+            turno = Turno.objects.create(empleado=empleado, punto_venta=pos)
+            ConteoRecepcion.objects.create(turno=turno)
             if empleado.punto_venta_id != pos.pk:
                 empleado.punto_venta = pos
                 empleado.save(update_fields=['punto_venta'])
             messages.success(
-                request, f'Turno abierto para {empleado} en {pos}.')
+                request,
+                f'Turno abierto para {empleado} en {pos}. '
+                'Debe declarar la recepción de productos en el POS antes de vender.')
     else:
-        Turno.objects.create(empleado=empleado)
-        messages.success(request, f'Turno abierto para {empleado}.')
+        turno = Turno.objects.create(empleado=empleado)
+        ConteoRecepcion.objects.create(turno=turno)
+        messages.success(
+            request,
+            f'Turno abierto para {empleado}. '
+            'Debe declarar la recepción de productos en el POS antes de vender.')
     return redirect('core:empleado_lista')
 
 
@@ -1797,6 +1797,21 @@ def pos(request):
 
     es_admin = request.user.perfil.es_admin if hasattr(request.user, 'perfil') else False
 
+    # Recepción obligatoria: antes de vender, el cajero declara lo que
+    # encuentra en el punto de venta (el admin luego lo verifica).
+    try:
+        _turno_actual = request.user.empleado.turno_abierto
+    except Exception:
+        _turno_actual = None
+    if _turno_actual is not None:
+        _recepcion = getattr(_turno_actual, 'recepcion', None)
+        if _recepcion is not None and _recepcion.estado == 'pendiente':
+            messages.warning(
+                request,
+                'Declare la recepción de productos del punto de venta '
+                'antes de comenzar a vender.')
+            return redirect('core:recepcion_contar')
+
     if modo_actual() == 'multi_pos':
         # Spec §5: catálogo = existencias del almacén del turno
         # (`visible_pos` y `Producto.stock` no son la fuente aquí).
@@ -2142,6 +2157,13 @@ def pos_procesar_venta(request):
                 turno = empleado.turno_abierto
             except Empleado.DoesNotExist:
                 pass
+
+        if turno is not None:
+            _rec = getattr(turno, 'recepcion', None)
+            if _rec is not None and _rec.estado == 'pendiente':
+                return JsonResponse({
+                    'error': 'Declare la recepción de productos del punto de '
+                             'venta antes de comenzar a vender.'}, status=400)
 
         with transaction.atomic():
             numero_venta = Venta.generar_numero()
@@ -7917,3 +7939,161 @@ def ganancias_actualizar(request):
         messages.success(
             request, f'Ganancias del {fecha:%d/%m/%Y} actualizadas.')
     return redirect('core:ganancias_lista')
+
+
+# ============================================================
+# CONTEO DE RECEPCIÓN AL ABRIR TURNO
+# ============================================================
+def _productos_recepcion(request):
+    """Productos a declarar en la recepción con su stock de sistema.
+
+    En multi-POS se usan las existencias del almacén del turno; en los
+    demás modos, `Producto.stock`. El cajero NO ve estas cantidades.
+    """
+    if modo_actual() == 'multi_pos':
+        _t, _pos, almacen = _turno_pos_almacen(request)
+        if almacen is not None:
+            mapa = _stock_map_para(almacen)
+            ids = [pid for pid, cant in mapa.items() if _dec(cant) > 0]
+            prods = list(Producto.objects.filter(
+                activo=True, id__in=ids).order_by('nombre'))
+            return [(p, _dec(mapa.get(p.id, 0))) for p in prods]
+        return []
+    prods = Producto.objects.filter(
+        activo=True, visible_pos=True, stock__gt=0).order_by('nombre')
+    return [(p, _dec(p.stock)) for p in prods]
+
+
+def _dec(valor):
+    return Decimal(str(valor or 0))
+
+
+@login_required
+def recepcion_contar(request):
+    """Declaración obligatoria de existencias antes de poder vender."""
+    empleado = _empleado_de(request)
+    turno = empleado.turno_abierto if empleado else None
+    if turno is None:
+        messages.warning(request, 'No tienes turno abierto.')
+        return redirect('core:mi_panel')
+
+    recepcion, _ = ConteoRecepcion.objects.get_or_create(turno=turno)
+    if recepcion.estado == 'completado':
+        messages.info(request, 'Ya declaraste la recepción de este turno.')
+        return redirect('core:pos')
+
+    productos = _productos_recepcion(request)
+    if request.method == 'POST':
+        with transaction.atomic():
+            recepcion.lineas.all().delete()
+            for producto, stock_sistema in productos:
+                raw = request.POST.get(f'cant_{producto.pk}', '0') or '0'
+                try:
+                    cantidad = _dec(raw)
+                    if cantidad < 0:
+                        cantidad = Decimal('0')
+                except Exception:
+                    cantidad = Decimal('0')
+                ConteoRecepcionLinea.objects.create(
+                    recepcion=recepcion,
+                    producto=producto,
+                    cantidad=cantidad,
+                    stock_sistema=stock_sistema,
+                )
+            recepcion.nota = (request.POST.get('nota', '') or '').strip()
+            recepcion.estado = 'completado'
+            recepcion.declarado_por = request.user
+            recepcion.declarado_at = timezone.now()
+            recepcion.save()
+        messages.success(
+            request,
+            'Recepción declarada. Ya puedes comenzar a vender; el administrador '
+            'podrá revisar tu conteo.')
+        return redirect('core:pos')
+
+    return render(request, 'core/recepcion_contar.html', {
+        'turno': turno,
+        'recepcion': recepcion,
+        'productos': productos,
+    })
+
+
+@requiere_admin
+def recepcion_lista(request):
+    """Listado de recepciones para que el admin verifique lo declarado."""
+    recepciones = ConteoRecepcion.objects.select_related(
+        'turno__empleado__user', 'declarado_por', 'revisado_por'
+    ).prefetch_related('lineas').order_by('-creado_at')[:100]
+    return render(request, 'core/recepcion_lista.html', {
+        'recepciones': recepciones,
+    })
+
+
+@requiere_admin
+def recepcion_detalle(request, pk):
+    recepcion = get_object_or_404(
+        ConteoRecepcion.objects.select_related(
+            'turno__empleado__user', 'declarado_por', 'revisado_por'
+        ), pk=pk)
+    if request.method == 'POST':
+        conforme = request.POST.get('conforme')
+        if conforme in ('1', '0'):
+            recepcion.conforme = (conforme == '1')
+            recepcion.revisado_por = request.user
+            recepcion.revisado_at = timezone.now()
+            recepcion.save(update_fields=[
+                'conforme', 'revisado_por', 'revisado_at'])
+            messages.success(
+                request,
+                'Recepción marcada como ' + ('conforme.' if conforme == '1'
+                                             else 'con diferencias.'))
+        return redirect('core:recepcion_detalle', pk=recepcion.pk)
+
+    lineas = recepcion.lineas.select_related('producto').order_by(
+        'producto__nombre')
+    return render(request, 'core/recepcion_detalle.html', {
+        'recepcion': recepcion,
+        'lineas': lineas,
+    })
+
+
+# ============================================================
+# FONDO DE Caja DEL PROVEEDOR (CATEGORÍA CONSIGNADA)
+# ============================================================
+@requiere_admin
+def fondo_proveedor(request):
+    from .fondo import estado_fondo_proveedor
+
+    estado = estado_fondo_proveedor()
+    if request.method == 'POST':
+        if estado['categoria'] is None:
+            messages.error(
+                request,
+                'Primero fije la categoría del proveedor en Configuración.')
+        else:
+            try:
+                monto = Decimal(str(request.POST.get('monto') or '0'))
+            except Exception:
+                monto = Decimal('0')
+            if monto <= 0:
+                messages.error(request, 'El monto del retiro debe ser mayor a 0.')
+            elif monto > estado['saldo']:
+                messages.error(
+                    request,
+                    f'El retiro (${monto}) supera el saldo disponible '
+                    f'(${estado["saldo"]}).')
+            else:
+                RetiroFondoProveedor.objects.create(
+                    categoria=estado['categoria'],
+                    monto=monto,
+                    nota=(request.POST.get('nota', '') or '').strip(),
+                    registrado_por=request.user,
+                )
+                messages.success(
+                    request, f'Retiro de ${monto} registrado correctamente.')
+        return redirect('core:fondo_proveedor')
+
+    return render(request, 'core/fondo_proveedor.html', {
+        **estado,
+        'hoy': timezone.localdate(),
+    })

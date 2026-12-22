@@ -199,12 +199,13 @@ class AlmacenForm(forms.ModelForm):
 class ConfigTiendaForm(forms.ModelForm):
     class Meta:
         model = ConfiguracionTienda
-        fields = ['nombre_tienda', 'logo', 'telefono', 'direccion']
+        fields = ['nombre_tienda', 'logo', 'telefono', 'direccion', 'categoria_fondo']
         widgets = {
             'nombre_tienda': forms.TextInput(attrs={'class': 'form-control'}),
             'logo': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
             'telefono': forms.TextInput(attrs={'class': 'form-control'}),
             'direccion': forms.TextInput(attrs={'class': 'form-control'}),
+            'categoria_fondo': forms.Select(attrs={'class': 'form-select'}),
         }
 
 

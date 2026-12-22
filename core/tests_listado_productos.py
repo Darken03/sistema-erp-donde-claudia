@@ -67,10 +67,9 @@ class ListadoProductosTest(TestCase):
             'categoria': otra.pk})
         self.assertNotContains(r, 'Refresco prueba')
 
-    def test_dashboard_muestra_tabla_de_existencias(self):
+    def test_dashboard_tiene_boton_y_no_carga_la_tabla(self):
         r = self.client.get(reverse('core:dashboard'))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'Existencias por Producto')
-        self.assertContains(r, 'Stock Total')
-        self.assertContains(r, self.producto.imagen.url)
-        self.assertContains(r, 'Imprimir listado')
+        self.assertContains(r, 'Listado por categoría')
+        self.assertNotContains(r, 'Existencias por Producto')
+        self.assertNotContains(r, self.producto.imagen.url)

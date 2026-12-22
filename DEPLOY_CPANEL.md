@@ -125,3 +125,20 @@ borrar archivos ni editar plantillas. Para cambiar la fecha, ajusta
 `TEMA_NAVIDAD_HASTA` (y opcionalmente `TEMA_NAVIDAD_DESDE`).
 
 Tras subir estos archivos: `collectstatic` + `touch_restart`.
+
+## Recepción obligatoria al abrir turno
+
+Al abrir un turno se crea automáticamente un conteo de recepción pendiente.
+La cajera **no puede entrar al POS ni vender** hasta declarar físicamente los
+productos ( conteo a ciegas, sin ver el stock del sistema ). El administrador
+consulta y verifica el conteo en **Recepciones** del menú lateral, donde ve
+lo declarado frente al stock del sistema y puede marcarlo conforme o con
+diferencias.
+
+## Fondo del proveedor
+
+En **Configuración → Tienda** se fija la **Categoría del fondo del proveedor**.
+El 100% de las ventas de esa categoría se acumula en el fondo (las ventas
+siguen contando normalmente en Ganancias). Desde el botón **Fondo del proveedor**
+del Dashboard se consulta el saldo y se registran retiros para pagarle.
+El saldo se calcula en vivo: ventas no canceladas de la categoría − retiros.

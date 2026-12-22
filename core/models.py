@@ -1473,6 +1473,11 @@ class ConfiguracionTienda(models.Model):
     # Cambiar de modo NUNCA borra datos: lo no aplicable solo se oculta.
     modo_operacion = models.CharField(
         max_length=15, choices=MODOS_OPERACION, default='pos_almacenes')
+    # Categoría consignada a un proveedor: el 100% de sus ventas se acumula
+    # en un fondo para pagarle posteriormente.
+    categoria_fondo = models.ForeignKey(
+        'Categoria', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='fondos_proveedor')
 
     class Meta:
         verbose_name = 'Configuración de Tienda'
@@ -1689,3 +1694,84 @@ class AlmacenMovimiento(models.Model):
     def cantidad_fmt(self):
         unidad = self.producto.unidad_medida if self.producto_id else 'unidades'
         return fmt_cantidad_unidad(self.cantidad, unidad)
+
+
+class ConteoRecepcion(models.Model):
+    """Conteo obligatorio de existencias al abrir un turno, antes de vender.
+
+    El cajero declara lo que encuentra en el POS (a ciegas, sin ver el stock
+    del sistema). El administrador consulta luego lo declarado frente al
+    stock real para detectar errores de recepción.
+    """
+    ESTADOS = [
+        ('pendiente', 'Pendiente'),
+        ('completado', 'Completado'),
+    ]
+    turno = models.OneToOneField(
+        Turno, on_delete=models.CASCADE, related_name='recepcion')
+    estado = models.CharField(
+        max_length=12, choices=ESTADOS, default='pendiente')
+    declarado_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='recepciones_declaradas')
+    declarado_at = models.DateTimeField(null=True, blank=True)
+    nota = models.CharField(max_length=255, blank=True, default='')
+    revisado_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='recepciones_revisadas')
+    revisado_at = models.DateTimeField(null=True, blank=True)
+    conforme = models.BooleanField(null=True, blank=True)
+    creado_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Conteo de Recepción'
+        verbose_name_plural = 'Conteos de Recepción'
+        ordering = ['-creado_at']
+
+    def __str__(self):
+        return (f'Recepción turno #{self.turno_id} · '
+                f'{self.turno.empleado_display} ({self.get_estado_display()})')
+
+    @property
+    def num_diferencias(self):
+        return sum(1 for l in self.lineas.all() if l.diferencia != 0)
+
+
+class ConteoRecepcionLinea(models.Model):
+    """Cantidad declarada por el cajero + foto del stock del sistema."""
+    recepcion = models.ForeignKey(
+        ConteoRecepcion, on_delete=models.CASCADE, related_name='lineas')
+    producto = models.ForeignKey(
+        Producto, on_delete=models.PROTECT, related_name='recepciones_lineas')
+    cantidad = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+    stock_sistema = models.DecimalField(
+        max_digits=12, decimal_places=3, default=0)
+
+    class Meta:
+        verbose_name = 'Línea de Recepción'
+        verbose_name_plural = 'Líneas de Recepción'
+
+    @property
+    def diferencia(self):
+        return self.cantidad - self.stock_sistema
+
+
+class RetiroFondoProveedor(models.Model):
+    """Retiro de dinero del fondo de la categoría consignada al proveedor."""
+    fecha = models.DateTimeField(auto_now_add=True)
+    categoria = models.ForeignKey(
+        'Categoria', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='retiros_fondo')
+    monto = models.DecimalField(max_digits=12, decimal_places=2)
+    nota = models.CharField(max_length=255, blank=True, default='')
+    registrado_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='retiros_fondo')
+
+    class Meta:
+        verbose_name = 'Retiro de Fondo del Proveedor'
+        verbose_name_plural = 'Retiros de Fondo del Proveedor'
+        ordering = ['-fecha']
+
+    def __str__(self):
+        return f'Retiro ${self.monto} · {self.fecha:%d/%m/%Y}'

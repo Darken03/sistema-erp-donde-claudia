@@ -24,6 +24,24 @@ def set_modo(modo):
     cfg.save(update_fields=['modo_operacion'])
 
 
+def _recepcion_completada(empleado):
+    """Marca completada la recepción del turno abierto (helper de tests)."""
+    from django.utils import timezone
+    from .models import ConteoRecepcion, ConteoRecepcionLinea
+    turno = empleado.turno_abierto
+    if turno is None:
+        return
+    rec, _ = ConteoRecepcion.objects.get_or_create(turno=turno)
+    rec.lineas.all().delete()
+    for p in Producto.objects.filter(activo=True):
+        ConteoRecepcionLinea.objects.create(
+            recepcion=rec, producto=p, cantidad=Decimal('0'),
+            stock_sistema=p.stock)
+    rec.estado = 'completado'
+    rec.declarado_at = timezone.now()
+    rec.save()
+
+
 def _usuario(username, rol='admin'):
     u = User.objects.create_user(username=username, password='x12345')
     PerfilUsuario.objects.filter(user=u).update(rol=rol)
@@ -439,6 +457,7 @@ class TestVentasMultiPos(TestCase):
         self.client.post(
             reverse('core:turno_abrir', args=[self.empleado.pk]),
             {'punto_venta': self.pos1.pk})
+        _recepcion_completada(self.empleado)
         self.client.logout()
 
     def _vender(self, cantidad='2', monto_recibido=50):
@@ -503,6 +522,7 @@ class TestVentasMultiPos(TestCase):
         self.client.login(username='vmp_admin', password='x12345')
         self.client.post(
             reverse('core:turno_abrir', args=[self.empleado.pk]))
+        _recepcion_completada(self.empleado)
         self.client.logout()
         set_modo('multi_pos')
         r = self._vender(cantidad='1')
@@ -595,6 +615,8 @@ class TestReportesPorPos(TestCase):
         self.client.post(
             reverse('core:turno_abrir', args=[self.emp2.pk]),
             {'punto_venta': self.pos2.pk})
+        _recepcion_completada(self.emp1)
+        _recepcion_completada(self.emp2)
         self.client.logout()
 
     def _vender(self, username, cantidad, recibido):
@@ -845,6 +867,7 @@ class TestBloqueosMultiPos(TestCase):
         self.client.post(
             reverse('core:turno_abrir', args=[self.empleado.pk]),
             {'punto_venta': self.pos.pk})
+        _recepcion_completada(self.empleado)
         self.client.logout()
 
     def _vender_pos(self, cantidad='2'):
