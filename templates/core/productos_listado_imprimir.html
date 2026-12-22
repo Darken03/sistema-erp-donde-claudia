@@ -7,29 +7,32 @@
 <title>Listado de Productos por Categoría</title>
 <style>
   * { box-sizing:border-box; }
-  body { font-family:Arial,Helvetica,sans-serif; color:#222; margin:0; padding:26px; font-size:13px; background:#fff; }
-  h1 { font-size:24px; margin:0 0 4px; }
-  .sub { color:#666; font-size:12px; margin-bottom:18px; }
-  .no-print { margin-bottom:16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .no-print select, .no-print button, .no-print a { padding:8px 12px; font-size:13px; }
-  .no-print button { cursor:pointer; background:#6f53d9; color:#fff; border:0; border-radius:5px; }
-  .no-print a { color:#4b3aa6; }
-  .cat { margin-top:20px; }
+  body { font-family:Arial,Helvetica,sans-serif; color:#222; margin:0; padding:28px; font-size:13.5px; background:#fff; }
+  h1 { font-size:25px; margin:0 0 4px; padding-left:12px; border-left:5px solid #6f53d9; color:#3c316e; }
+  .sub { color:#666; font-size:12px; margin:0 0 18px 17px; }
+  .no-print { margin-bottom:18px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#f7f6fb; border:1px solid #e6e2f5; border-radius:8px; padding:10px 14px; }
+  .no-print form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .no-print select, .no-print button, .no-print a { padding:8px 13px; font-size:13px; border-radius:5px; }
+  .no-print select { border:1px solid #d5d0e8; background:#fff; }
+  .no-print button { cursor:pointer; background:#6f53d9; color:#fff; border:0; font-weight:bold; }
+  .no-print a { color:#4b3aa6; text-decoration:none; font-weight:bold; }
+  .cat { margin-top:22px; }
   .cat:last-of-type { margin-bottom:0; }
-  .cat h2 { font-size:15px; background:#eee; color:#333; padding:8px 10px; margin:0 0 6px; border-radius:4px; }
+  .cat h2 { font-size:15px; background:#f2effc; color:#4b3aa6; border-left:4px solid #6f53d9; padding:9px 12px; margin:0 0 8px; border-radius:4px; }
   table { width:100%; border-collapse:collapse; }
   thead { display:table-header-group; }
   tr { break-inside:avoid; page-break-inside:avoid; }
-  th, td { border:1px solid #bbb; padding:8px 10px; text-align:right; vertical-align:middle; }
-  th { background:#f5f5f5; font-size:11px; text-transform:uppercase; letter-spacing:.03em; }
+  th, td { border:1px solid #d8d8e2; padding:9px 11px; text-align:right; vertical-align:middle; }
+  th { background:#f7f6fb; color:#555; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
   th:first-child, td:first-child { text-align:left; }
+  tbody tr:nth-child(even) td { background:#fbfafd; }
   .prod { display:flex; align-items:center; gap:12px; }
-  .thumb { width:54px; height:54px; object-fit:cover; border-radius:6px; flex-shrink:0; border:1px solid #ddd; }
-  .nombre { display:block; font-weight:bold; font-size:13px; }
+  .thumb { width:56px; height:56px; object-fit:cover; border-radius:7px; flex-shrink:0; border:1px solid #e2e2ea; }
+  .nombre { display:block; font-weight:bold; font-size:13.5px; }
   .codigo { color:#777; font-size:11px; font-family:'Courier New',monospace; }
-  .mono { font-family:'Courier New',monospace; font-variant-numeric:tabular-nums; font-size:12.5px; }
-  .totales { margin-top:16px; }
-  .totales td { border:1px solid #999; background:#f5f5f5; padding:10px; font-weight:bold; font-size:13px; }
+  .mono { font-family:'Courier New',monospace; font-variant-numeric:tabular-nums; font-size:13px; }
+  .totales { margin-top:18px; }
+  .totales td { border:1px solid #cfc8ea; background:#f3f0fb; color:#4b3aa6; padding:12px; font-weight:bold; font-size:13.5px; }
   @media print {
     body { padding:0; font-size:13px; }
     h1 { font-size:26px; }
