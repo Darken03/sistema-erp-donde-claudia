@@ -174,3 +174,28 @@ class FondoProveedorTest(TestCase):
         v.cancelada = True
         v.save()
         self.assertEqual(estado_fondo_proveedor()['saldo'], D('0'))
+
+    def test_pendientes_solo_muestran_lo_no_liquidado_y_historico_todo(self):
+        self._vender(self.prod_prov, D('300'), 'VTA-FON-4A')
+        self._vender(self.prod_prov, D('700'), 'VTA-FON-4B')
+        RetiroFondoProveedor.objects.create(
+            categoria=self.cat_prov, monto=D('400'),
+            nota='Abono', registrado_por=self.admin)
+
+        estado = estado_fondo_proveedor()
+        self.assertEqual(len(estado['pendientes']), 1)
+        self.assertEqual(estado['pendientes'][0]['saldo_pendiente'], D('600'))
+        self.assertEqual(len(estado['ingresos']), 2)
+
+        r = self.client.get(reverse('core:fondo_proveedor'))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Ventas pendientes de liquidar')
+        self.assertContains(r, '600.00')
+        self.assertContains(r, 'Ver histórico')
+        self.assertNotContains(r, 'VTA-FON-4A')
+
+        r = self.client.get(reverse('core:fondo_proveedor'), {'ver': 'historico'})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Histórico de ventas')
+        self.assertContains(r, 'VTA-FON-4A')
+        self.assertContains(r, 'VTA-FON-4B')

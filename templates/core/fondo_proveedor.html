@@ -6,9 +6,22 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <h2 class="mb-0"><i class="bi bi-wallet2 me-2"></i>Fondo del proveedor</h2>
-    <a href="{% url 'core:dashboard' %}" class="btn btn-outline-secondary">
-        <i class="bi bi-arrow-left me-1"></i> Dashboard
-    </a>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if categoria %}
+        {% if ver_historico %}
+        <a href="{% url 'core:fondo_proveedor' %}" class="btn btn-outline-primary">
+            <i class="bi bi-hourglass-split me-1"></i> Ver pendientes
+        </a>
+        {% else %}
+        <a href="{% url 'core:fondo_proveedor' %}?ver=historico" class="btn btn-outline-secondary">
+            <i class="bi bi-clock-history me-1"></i> Ver histórico
+        </a>
+        {% endif %}
+        {% endif %}
+        <a href="{% url 'core:dashboard' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Dashboard
+        </a>
+    </div>
 </div>
 
 {% if not categoria %}
@@ -64,7 +77,8 @@
     </div>
 </div>
 
-<h5 class="mb-3"><i class="bi bi-list-ul me-1"></i> Ventas de la categoría</h5>
+{% if ver_historico %}
+<h5 class="mb-3"><i class="bi bi-clock-history me-1"></i> Histórico de ventas de la categoría</h5>
 <div class="card border-0 shadow-sm mb-4">
     <div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
@@ -93,6 +107,48 @@
         </table>
     </div>
 </div>
+{% else %}
+<h5 class="mb-3"><i class="bi bi-hourglass-split me-1"></i> Ventas pendientes de liquidar ({{ pendientes|length }})</h5>
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white small text-muted">
+        Los retiros se aplican a las ventas más antiguas primero. Aquí solo aparece lo que aún no se ha pagado al proveedor.
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Venta</th>
+                    <th>Fecha</th>
+                    <th>Producto</th>
+                    <th class="text-end">Cant.</th>
+                    <th class="text-end">Monto</th>
+                    <th class="text-end">Pendiente</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for p in pendientes %}
+                <tr>
+                    <td>{{ p.detalle.venta.numero_venta }}</td>
+                    <td>{{ p.detalle.venta.fecha_venta|date:"d/m/Y H:i" }}</td>
+                    <td>{{ p.detalle.producto.nombre }}</td>
+                    <td class="text-end mono">{{ p.detalle.cantidad|floatformat:3 }}</td>
+                    <td class="text-end mono text-muted">${{ p.monto|floatformat:2 }}</td>
+                    <td class="text-end mono fw-bold">${{ p.saldo_pendiente|floatformat:2 }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-success py-4">Todo está liquidado. No hay saldo pendiente.</td></tr>
+            {% endfor %}
+            </tbody>
+            <tfoot class="table-light">
+                <tr class="fw-bold">
+                    <td colspan="5">Total pendiente</td>
+                    <td class="text-end mono text-success">${{ saldo|floatformat:2 }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+{% endif %}
 
 <h5 class="mb-3"><i class="bi bi-arrow-up-circle me-1"></i> Historial de retiros</h5>
 <div class="card border-0 shadow-sm">

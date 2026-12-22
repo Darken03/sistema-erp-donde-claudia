@@ -8095,5 +8095,6 @@ def fondo_proveedor(request):
 
     return render(request, 'core/fondo_proveedor.html', {
         **estado,
+        'ver_historico': request.GET.get('ver') == 'historico',
         'hoy': timezone.localdate(),
     })
