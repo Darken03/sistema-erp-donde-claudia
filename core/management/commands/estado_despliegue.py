@@ -24,7 +24,10 @@ class Command(BaseCommand):
         self.stdout.write(f'BASE_DIR: {base}')
         self.stdout.write(f'Fecha local: {timezone.localdate()} '
                           f'({timezone.get_current_timezone_name()})')
-        self.stdout.write(f'Tema vigente: {tema_actual()}')
+        t = tema_actual()
+        self.stdout.write(
+            f"Tema vigente: clave='{t['clave']}' nombre='{t['nombre']}' "
+            f"activo={t['activo']} hasta={t['fin']}")
         self.stdout.write(f'STATIC_VERSION: {settings.STATIC_VERSION}')
         try:
             rev = subprocess.check_output(
