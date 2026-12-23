@@ -6468,6 +6468,9 @@ def _store_items():
 
     visibles = []
     for it in items:
+        # La vitrina solo muestra productos con existencia disponible.
+        if not it.get('disponible'):
+            continue
         ok, top = _rama_visible(it['categoria_id'])
         if not ok:
             continue

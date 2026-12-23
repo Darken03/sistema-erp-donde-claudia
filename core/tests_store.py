@@ -24,6 +24,22 @@ class StoreTest(TestCase):
         self.assertNotContains(r, 'OcultoNoVisible')
         self.assertNotContains(r, 'OcultoInactivo')
 
+    def test_store_solo_muestra_productos_disponibles(self):
+        cat = Categoria.objects.create(nombre='Viveres')
+        Producto.objects.create(nombre='ConStock', unidad_medida='unidades',
+            precio_compra=5, precio_venta=10, stock=Decimal('4'), categoria=cat)
+        Producto.objects.create(nombre='ProductoSinStock', unidad_medida='unidades',
+            precio_compra=5, precio_venta=10, stock=Decimal('0'), categoria=cat)
+
+        for url in (reverse('core:store'), reverse('core:store_buscar'),
+                    reverse('core:store_categoria', args=[cat.pk])):
+            html = self.client.get(url).content.decode()
+            self.assertIn('ConStock', html)
+            self.assertNotIn('ProductoSinStock', html, url)
+        ids = [x['id'] for x in self.client.get(
+            reverse('core:store_api')).json()['productos']]
+        self.assertEqual(len(ids), 1)
+
     def test_store_api_no_expone_costos(self):
         Producto.objects.create(nombre='Frijol', unidad_medida='unidades',
             precio_compra=99, precio_venta=20, stock=Decimal('5'))
@@ -56,7 +72,7 @@ class StoreTest(TestCase):
         r = self.client.get(reverse('core:store_buscar'))
         self.assertContains(r, '--accent')
         self.assertContains(r, 'data-id=')
-        self.assertContains(r, 'Solo disponibles')
+        self.assertContains(r, 'Productos disponibles')
         self.assertContains(r, 'SinFoto')
         # Fallback sin imagen (iniciales mono, sin <img> roto).
         self.assertContains(r, 'noimg')

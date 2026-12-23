@@ -44,7 +44,6 @@ function toggleStoreTheme(){
     <div class="ml-nav-inner">
       <a href="{% url 'core:store' %}">Tienda</a>
       {% include "core/store_nav_dropdown.html" %}
-      <a href="{% url 'core:store_buscar' %}?{% if q %}q={{ q|urlencode }}&{% endif %}solo=1">Solo disponibles</a>
       <span class="count">{{ total }} resultados</span>
     </div>
   </nav>
@@ -54,15 +53,13 @@ function toggleStoreTheme(){
   <nav class="crumb" aria-label="Migas">
     <a href="{% url 'core:store' %}">Tienda</a><span>/</span><span>Buscar</span>
   </nav>
-  <div class="sec-head"><h1>{% if q %}Resultados para “{{ q }}”{% elif solo %}Solo disponibles{% else %}Todos los productos{% endif %}</h1><span class="n">{{ total }}</span></div>
+  <div class="sec-head"><h1>{% if q %}Resultados para “{{ q }}”{% else %}Productos disponibles{% endif %}</h1><span class="n">{{ total }}</span></div>
   <div class="sec-sub">Precios en {{ TIENDA.moneda|default:"CUP" }} con disponibilidad en vivo. Elige una categoría del menú para verla completa.</div>
 
   <div class="toolbar">
     <div class="tools">
       {% if solo %}
-      <a class="tool-link on" href="{% url 'core:store_buscar' %}?{% if q %}q={{ q|urlencode }}{% endif %}">● Solo disponibles</a>
       {% else %}
-      <a class="tool-link" href="{% url 'core:store_buscar' %}?{% if q %}q={{ q|urlencode }}&{% endif %}solo=1">○ Solo disponibles</a>
       {% endif %}
       <select class="sort" id="orden" title="Ordenar">
         <option value="">Orden: Nombre</option>
@@ -107,7 +104,7 @@ function toggleStoreTheme(){
 <footer class="store-foot">
   <div class="foot-top">
     <span>{% if tema.activo %}{{ tema.emoji }} {% endif %}<strong>{{ TIENDA.nombre|default:"Donde Clau" }}</strong> · Tu tienda de confianza</span>
-    <span><a href="{% url 'core:store' %}">Tienda</a> · <a href="{% url 'core:store_buscar' %}?solo=1">Disponibles</a></span>
+    <span><a href="{% url 'core:store' %}">Tienda</a> · <a href="{% url 'core:store_buscar' %}">Disponibles</a></span>
   </div>
   <div class="foot-mid">
     <div><h3>Sobre Nosotros</h3><ul><li>Tienda confiable con entregas rápidas y productos seleccionados.</li><li>Precios en {{ TIENDA.moneda|default:"CUP" }} · Solo vitrina</li></ul></div>
@@ -144,7 +141,7 @@ function toggleStoreTheme(){
         (data.productos||[]).forEach(function(p){
           var card = document.querySelector('.product-card[data-id="'+p.id+'"]'); if(!card) return;
           var disp=!!p.disponible; card.setAttribute('data-disp',disp?'1':'0'); card.setAttribute('data-precio',p.precio); card.setAttribute('data-stock',p.stock);
-          card.classList.toggle('agotado',!disp);
+          card.classList.toggle('agotado',!disp); card.style.display = disp ? '' : 'none';
           var pre=card.querySelector('.js-precio'); if(pre) pre.textContent=SIMBOLO+p.precio;
           var st=card.querySelector('.js-stock'); if(st) st.textContent=p.stock_fmt;
           var pill=card.querySelector('.js-pill'); if(pill){ pill.innerHTML=pillHTML(disp,!!p.pocas,p.stock_fmt); pill.className='js-pill pill '+(!disp?'pill-closed':(p.pocas?'pill-low':'pill-open')); }

@@ -44,7 +44,6 @@ function toggleStoreTheme(){
     <div class="ml-nav-inner">
       <a href="{% url 'core:store' %}">Tienda</a>
       {% include "core/store_nav_dropdown.html" %}
-      <a href="{% url 'core:store_buscar' %}?solo=1">Solo disponibles</a>
       <span class="count">{{ total }} productos · {{ disponibles|default:total }} disponibles</span>
     </div>
   </nav>
@@ -63,7 +62,7 @@ function toggleStoreTheme(){
         <p>Explora nuestra colección de productos con disponibilidad exacta y precios en {{ TIENDA.moneda|default:"CUP" }}. Calidad y confianza, con disponibilidad en tiempo real. Solo vitrina, sin compra en línea.</p>
         <div class="hero-ctas">
           <button type="button" class="btn-hero btn-hero-dark" onclick="document.getElementById('destacadas').scrollIntoView({behavior:'smooth'})">Explorar categorías</button>
-          {% with d=destacadas.0 %}{% if d.id %}<a class="btn-hero btn-hero-light" href="{% url 'core:store_categoria' d.id %}">Descubrir más</a>{% else %}<a class="btn-hero btn-hero-light" href="{% url 'core:store' %}?solo=1">Descubrir más</a>{% endif %}{% endwith %}
+          {% with d=destacadas.0 %}{% if d.id %}<a class="btn-hero btn-hero-light" href="{% url 'core:store_categoria' d.id %}">Descubrir más</a>{% else %}<a class="btn-hero btn-hero-light" href="{% url 'core:store' %}">Descubrir más</a>{% endif %}{% endwith %}
         </div>
       </div>
       <div class="hero-art">{% if tema.activo %}{{ tema.emoji }}{% else %}🛍️{% endif %}</div>
@@ -79,8 +78,8 @@ function toggleStoreTheme(){
     </div>
     <div class="duo-card">
       <h2>En vivo con confianza</h2>
-      <p>Disponibilidad exacta y precios claros para que tu visita rinda. Filtra por Solo disponibles, ordena por precio o stock y encuentra rápido tu producto. {% if TIENDA.objeto.telefono %}Llámanos al {{ TIENDA.objeto.telefono }}.{% endif %}</p>
-      <a class="btn-hero btn-hero-dark" href="{% url 'core:store_buscar' %}?solo=1">Ver disponibles</a>
+      <p>Disponibilidad exacta y precios claros para que tu visita rinda. Ordena por precio o stock y encuentra rápido tu producto. {% if TIENDA.objeto.telefono %}Llámanos al {{ TIENDA.objeto.telefono }}.{% endif %}</p>
+      <a class="btn-hero btn-hero-dark" href="{% url 'core:store_buscar' %}">Ver disponibles</a>
     </div>
   </section>
 
@@ -122,7 +121,7 @@ function toggleStoreTheme(){
     <div>
       <h2>Explora Nuestra Tienda</h2>
       <p>Sumérgete en nuestros productos para inspirarte: destacados, calidad confiable y todo lo que necesitas en un solo lugar. Artículos que marcan tendencia cada visita.</p>
-      <div class="hero-ctas">{% with d=destacadas.0 %}{% if d.id %}<a class="btn-hero btn-hero-light" href="{% url 'core:store_categoria' d.id %}">Descubrir más</a>{% else %}<a class="btn-hero btn-hero-light" href="{% url 'core:store' %}?solo=1">Descubrir más</a>{% endif %}{% endwith %}</div>
+      <div class="hero-ctas">{% with d=destacadas.0 %}{% if d.id %}<a class="btn-hero btn-hero-light" href="{% url 'core:store_categoria' d.id %}">Descubrir más</a>{% else %}<a class="btn-hero btn-hero-light" href="{% url 'core:store' %}">Descubrir más</a>{% endif %}{% endwith %}</div>
     </div>
     <div class="explore-stats">
       <div class="stat"><b>{{ total }}</b><span>productos</span></div>
@@ -135,7 +134,7 @@ function toggleStoreTheme(){
 <footer class="store-foot">
   <div class="foot-top">
     <span>{% if tema.activo %}{{ tema.emoji }} {% endif %}<strong>{{ TIENDA.nombre|default:"Donde Clau" }}</strong> · Tu tienda de confianza</span>
-    <span><a href="{% url 'core:store' %}">Tienda</a> · <a href="{% url 'core:store_buscar' %}?solo=1">Disponibles</a></span>
+    <span><a href="{% url 'core:store' %}">Tienda</a> · <a href="{% url 'core:store_buscar' %}">Disponibles</a></span>
   </div>
   <div class="foot-mid">
     <div><h3>Sobre Nosotros</h3><ul><li>Tienda confiable con entregas rápidas y productos seleccionados.</li><li>Precios en {{ TIENDA.moneda|default:"CUP" }} · Solo vitrina</li></ul></div>
