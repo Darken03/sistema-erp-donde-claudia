@@ -223,6 +223,9 @@
                         <i class="bi bi-display"></i>
                     </a>
                     <span class="top-sep"></span>
+                    {% if tema.activo %}
+                    <span class="festivo-garland" title="{{ tema.nombre }}"><span>{{ tema.emoji }}</span><span>✨</span><span>{{ tema.emoji }}</span></span>
+                    {% endif %}
                     <button type="button" class="theme-toggle" id="themeToggle" title="Alternar modo oscuro / claro" aria-label="Alternar modo oscuro">
                         <i class="bi bi-moon-stars" id="themeToggleIcon"></i>
                     </button>

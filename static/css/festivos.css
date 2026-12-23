@@ -15,7 +15,7 @@ html[data-festivo="dia_madres"]   { --festivo-c1:#db2777; --festivo-c2:#f472b6; 
 html[data-festivo="dia_padres"]   { --festivo-c1:#1d4ed8; --festivo-c2:#0284c7; --festivo-bg:#f4f8ff; --festivo-soft:#e5efff; }
 html[data-festivo="dia_nino"]     { --festivo-c1:#f59e0b; --festivo-c2:#ec4899; --festivo-bg:#fffbf2; --festivo-soft:#fef3d9; }
 
-/* --- Store: re-tinteo de tokens --- */
+/* --- Store y administración: re-tinteo de tokens --- */
 html[data-festivo] {
   --accent: var(--festivo-c1);
   --accent-strong: var(--festivo-c1);
@@ -26,6 +26,7 @@ html[data-festivo] {
   --soft: var(--festivo-soft);
   --line: color-mix(in srgb, var(--festivo-c1) 14%, #e6e6ec);
   --witch: var(--festivo-c2);
+  --accent2: var(--festivo-c2);
 }
 html[data-theme="dark"][data-festivo] {
   --bg: #171316;
