@@ -486,11 +486,6 @@ html[data-theme="dark"] .text-muted { color:var(--ink-3) !important; }
 html[data-theme="dark"] .deu-cart, html[data-theme="dark"] .deu-prodpanel, html[data-theme="dark"] .deu-lin, html[data-theme="dark"] .deu-dinero-entry, html[data-theme="dark"] .deu-confirm-bar { background:var(--surface); border-color:var(--line); }
 html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
 </style>
-{# Tema navideño temporal: se deja de cargar automáticamente desde el 04/01/2027 #}
-{% if es_navidad %}
-<link href="{% static 'css/navidad-pos.css' %}?v={{ STATIC_VERSION }}" rel="stylesheet">
-{% endif %}
-
 {% endblock %}
 
 {% block layout %}
@@ -502,8 +497,8 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
       {% else %}<img src="{% static 'img/logo-donde-clau.webp' %}" alt="Donde Clau" class="pos-brand-logo-img" onerror="this.onerror=null;this.src='{% static 'img/logo-donde-clau.png' %}';">{% endif %}
       <div><div class="pos-brand-name">{{ TIENDA.nombre|default:"Donde Clau" }}</div><div class="pos-brand-sub">Punto de Venta</div></div>
     </div>
-    {% if es_navidad %}
-    <span class="nav-garland" title="Navidad en el POS">🎄⭐🎁❄️🔔</span>
+    {% if tema.activo %}
+    <span class="festivo-garland" title="{{ tema.nombre }}"><span>{{ tema.emoji }}</span><span>✨</span><span>{{ tema.emoji }}</span><span>🎉</span><span>{{ tema.emoji }}</span></span>
     {% endif %}
     <span class="pos-pill open" id="turnoPill" title="Turno"><span class="dot"></span><span id="turnoPillTxt">EN TURNO</span></span>
     <span class="pos-pill offline" id="offlinePill" style="display:none;" title="Estado de conexión"><span class="dot"></span><span id="offlinePillTxt">OFFLINE</span></span>
@@ -2310,7 +2305,7 @@ renderCart(); updateMontoDisplay(); cargarMisVentas(); cargarMisEntradas(); upda
 window.addEventListener('pageshow', function(e){ if (e.persisted) refrescarPos(); });
 document.addEventListener('visibilitychange', function(){ if (!document.hidden && isOnline) refrescarPos(); });
 </script>
-{% if es_navidad %}
-<script src="{% static 'js/navidad-pos.js' %}?v={{ STATIC_VERSION }}"></script>
+{% if tema.activo %}
+<script src="{% static 'js/festivo-pos.js' %}?v={{ STATIC_VERSION }}"></script>
 {% endif %}
 {% endblock %}

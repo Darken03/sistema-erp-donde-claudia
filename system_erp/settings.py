@@ -99,7 +99,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'core.views.configuracion_tienda',
                 'core.context_processors.static_version',
-                'core.context_processors.tema_navidad',
+                'core.context_processors.tema_festivo',
             ],
         },
     },
@@ -221,7 +221,7 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # Sube este valor cada vez que cambies CSS/JS/imágenes y vuelvas a correr
 # collectstatic. Es el cache-buster de los archivos estáticos en CPanel.
-STATIC_VERSION = '20261215-1'
+STATIC_VERSION = '20261223-1'
 
 # Carpeta destino de `collectstatic` (mapeo /static/ en PythonAnywhere).
 STATIC_ROOT = BASE_DIR / 'staticfiles'

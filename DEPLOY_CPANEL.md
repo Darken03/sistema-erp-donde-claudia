@@ -112,19 +112,22 @@ python manage.py actualizar_ganancias --dias 30       # últimos 30 días
 python manage.py actualizar_ganancias --fecha 2026-12-20
 ```
 
-## Tema navideño del POS
+## Temáticas festivas automáticas (store, POS y administración)
 
-Igual que Halloween: los estilos normales quedan intactos; el tema navideño
-son archivos aparte (`static/css/navidad-pos.css` y
-`static/js/navidad-pos.js`) que solo se cargan en el POS.
+`core/temas.py` calcula por **fecha local** el tema vigente y lo publica en
+todas las plantillas (`html[data-festivo]`). Los estilos normales viven en
+`static/css/store.css` y `static/css/styles.css`; los festivos son capas
+independientes en `static/css/festivos.css` y `static/js/festivo-pos.js`.
 
-Se activa automáticamente mientras la fecha local sea menor que
-`TEMA_NAVIDAD_HASTA` (configurado en `settings.py` como **04/01/2027**).
-**El 04/01/2027 el POS vuelve solo a los estilos normales**, sin tener que
-borrar archivos ni editar plantillas. Para cambiar la fecha, ajusta
-`TEMA_NAVIDAD_HASTA` (y opcionalmente `TEMA_NAVIDAD_DESDE`).
+- **Navidad 2026:** del 01/12/2026 al **03/01/2027** inclusive. El 04/01/2027
+  el sitio vuelve al tema normal (no navideño ni de Halloween), sin archivos
+  que borrar ni plantillas que editar.
+- Calendario automático para años siguientes: Halloween, Día de Muertos,
+  Acción de Gracias, Carnaval, Semana Santa, San Valentín, Día de las Madres,
+  Día de los Padres y Día del Niño. Fuera de esos rangos, tema normal.
 
-Tras subir estos archivos: `collectstatic` + `touch_restart`.
+Tras subir cambios: `python manage.py collectstatic --clear --noinput` +
+`python manage.py touch_restart`.
 
 ## Recepción obligatoria al abrir turno
 

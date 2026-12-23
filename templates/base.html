@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-festivo="{{ tema.clave }}" data-festivo-emoji="{{ tema.emoji }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -28,6 +28,7 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body {% block body_attrs %}{% endblock %}>
+    {% if tema.activo %}<div class="festivo-bar">{{ tema.emoji }} {{ tema.nombre }} · {{ TIENDA.nombre|default:"Donde Clau" }} ✨</div>{% endif %}
     {% block layout %}
     <div class="d-flex">
         {% block sidebar %}
@@ -254,6 +255,7 @@
     <script src="{% static 'js/main.js' %}?v={{ STATIC_VERSION }}"></script>
     {# Mejoras responsive (tablas-card, drawer). Se auto-desactiva en el POS. #}
     <script src="{% static 'js/responsive.js' %}?v={{ STATIC_VERSION }}" defer></script>
+    <link href="{% static 'css/festivos.css' %}?v={{ STATIC_VERSION }}" rel="stylesheet">
     <script>
     /* Grupos del menú lateral: abre el que tiene la página activa y recuerda los demás */
     (function(){

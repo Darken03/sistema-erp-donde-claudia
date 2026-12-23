@@ -1,0 +1,115 @@
+/* ============================================================
+   Temáticas festivas automáticas — store, POS y administración
+   El atributo html[data-festivo] lo fija core.temas por fecha local.
+   Sin data-festivo no se aplica NADA: el sistema usa su tema normal.
+   ============================================================ */
+
+html[data-festivo="navidad"]      { --festivo-c1:#c62828; --festivo-c2:#1b7a4b; --festivo-bg:#fdf8f6; --festivo-soft:#f8eeea; }
+html[data-festivo="halloween"]    { --festivo-c1:#e8641b; --festivo-c2:#7c3aed; --festivo-bg:#faf6f0; --festivo-soft:#f6efe4; }
+html[data-festivo="dia_muertos"]  { --festivo-c1:#7c3aed; --festivo-c2:#e8641b; --festivo-bg:#f9f6fd; --festivo-soft:#f1eafb; }
+html[data-festivo="accion_gracia"]{ --festivo-c1:#b45309; --festivo-c2:#92400e; --festivo-bg:#fdf8f0; --festivo-soft:#f9efe0; }
+html[data-festivo="carnaval"]     { --festivo-c1:#d946ef; --festivo-c2:#06b6d4; --festivo-bg:#fdf5fe; --festivo-soft:#f9eafb; }
+html[data-festivo="semana_santa"] { --festivo-c1:#6d28d9; --festivo-c2:#a16207; --festivo-bg:#f8f6fd; --festivo-soft:#f0ebfb; }
+html[data-festivo="san_valentin"] { --festivo-c1:#e11d48; --festivo-c2:#f43f5e; --festivo-bg:#fff6f8; --festivo-soft:#ffeaf0; }
+html[data-festivo="dia_madres"]   { --festivo-c1:#db2777; --festivo-c2:#f472b6; --festivo-bg:#fff5fa; --festivo-soft:#fce7f3; }
+html[data-festivo="dia_padres"]   { --festivo-c1:#1d4ed8; --festivo-c2:#0284c7; --festivo-bg:#f4f8ff; --festivo-soft:#e5efff; }
+html[data-festivo="dia_nino"]     { --festivo-c1:#f59e0b; --festivo-c2:#ec4899; --festivo-bg:#fffbf2; --festivo-soft:#fef3d9; }
+
+/* --- Store: re-tinteo de tokens --- */
+html[data-festivo] {
+  --accent: var(--festivo-c1);
+  --accent-strong: var(--festivo-c1);
+  --accent-soft: var(--festivo-soft);
+  --accent-tint: var(--festivo-soft);
+  --accent-shadow: color-mix(in srgb, var(--festivo-c1) 30%, transparent);
+  --bg: var(--festivo-bg);
+  --soft: var(--festivo-soft);
+  --line: color-mix(in srgb, var(--festivo-c1) 14%, #e6e6ec);
+  --witch: var(--festivo-c2);
+}
+html[data-theme="dark"][data-festivo] {
+  --bg: #171316;
+  --bg-deep: #110e11;
+  --surface: #221d22;
+  --soft: #2c242b;
+  --accent-tint: color-mix(in srgb, var(--festivo-c1) 22%, transparent);
+  --accent-soft: color-mix(in srgb, var(--festivo-c1) 30%, transparent);
+}
+html[data-festivo] .nav-dd-ico {
+  background: linear-gradient(135deg, var(--festivo-c1), var(--festivo-c2)) !important;
+}
+html[data-festivo] .ml-search input:focus {
+  border-color: var(--festivo-c1) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--festivo-c1) 15%, transparent) !important;
+}
+html[data-festivo] .hero {
+  background: linear-gradient(125deg, var(--festivo-c1), var(--festivo-c2)) !important;
+}
+
+/* --- POS y administración --- */
+html[data-festivo] .pos-shell {
+  --accent: var(--festivo-c1);
+  --accent-strong: var(--festivo-c1);
+  --accent-soft: var(--festivo-soft);
+  --accent-tint: var(--festivo-soft);
+  --bg: var(--festivo-bg);
+  --soft: var(--festivo-soft);
+  --line: color-mix(in srgb, var(--festivo-c1) 14%, #e6e6ec);
+}
+html[data-festivo] .pos-brand-logo,
+html[data-festivo] .pos-user,
+html[data-festivo] .btn-pay-hom,
+html[data-festivo] .btn-cobrar {
+  background: linear-gradient(135deg, var(--festivo-c1), var(--festivo-c2)) !important;
+}
+html[data-festivo] .dash-hero {
+  background: linear-gradient(135deg, var(--festivo-c1), var(--festivo-c2)) !important;
+}
+html[data-festivo] .sidebar-name::after {
+  content: " " attr(data-festivo-emoji);
+  font-size: 13px;
+}
+html[data-theme="dark"][data-festivo] .pos-shell {
+  --accent-tint: color-mix(in srgb, var(--festivo-c1) 22%, transparent);
+  --accent-soft: color-mix(in srgb, var(--festivo-c1) 30%, transparent);
+  --bg: #171316;
+}
+
+/* --- Banda festiva y guirnalda compartida --- */
+.festivo-bar {
+  background: linear-gradient(90deg, var(--festivo-c1), var(--festivo-c2));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  padding: 7px 12px;
+  letter-spacing: .03em;
+}
+.festivo-garland {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 17px;
+  line-height: 1;
+  user-select: none;
+  padding: 4px 8px;
+  border-radius: 99px;
+  background: var(--festivo-soft, #f7f7fb);
+  border: 1px solid var(--line, #e6e6ec);
+}
+.festivo-garland span { display: inline-block; animation: festivo-swing 2.6s ease-in-out infinite; }
+.festivo-garland span:nth-child(2n) { animation-delay: .3s; }
+.festivo-garland span:nth-child(3n) { animation-delay: .6s; }
+@keyframes festivo-swing {
+  0%, 100% { transform: rotate(-7deg) translateY(-1px); }
+  50% { transform: rotate(7deg) translateY(2px); }
+}
+@keyframes festivo-fall {
+  0% { transform: translateY(-8vh) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(60vh) rotate(220deg); opacity: 0; }
+}
+.nav-flake {
+  position: absolute; top: 0; z-index: 60;
+  pointer-events: none; animation: festivo-fall 3.2s linear forwards;
+}
+@media print { .festivo-bar, .festivo-garland, .nav-flake { display: none !important; } }

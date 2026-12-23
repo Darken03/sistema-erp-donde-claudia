@@ -1,8 +1,13 @@
 from decimal import Decimal
+from pathlib import Path
+from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth.models import User
 from .models import Producto, Categoria, PerfilUsuario
+
+CSS = (Path(settings.BASE_DIR) / "static/css/store.css").read_text(encoding="utf-8")
+FESTIVOS = (Path(settings.BASE_DIR) / "static/css/festivos.css").read_text(encoding="utf-8")
 
 
 def _admin(username='hwn_admin'):
@@ -12,12 +17,14 @@ def _admin(username='hwn_admin'):
 
 
 class StoreHalloweenAlgomioTest(TestCase):
-    def test_store_trae_colores_halloween_pos(self):
+    def test_store_usa_css_base_y_temas_por_fecha(self):
         r = self.client.get(reverse('core:store'))
         self.assertEqual(r.status_code, 200)
-        html = r.content.decode()
-        self.assertIn('#e8641b', html)
-        self.assertIn('#7c3aed', html)
+        self.assertIn('store.css', r.content.decode())
+        self.assertIn('festivos.css', r.content.decode())
+        self.assertIn('#6f53d9', CSS)
+        self.assertIn('data-festivo="navidad"', FESTIVOS)
+        self.assertIn('data-festivo="halloween"', FESTIVOS)
 
     def test_store_trae_secciones_estilo_algomio(self):
         Categoria.objects.create(nombre='Viveres')
@@ -102,7 +109,7 @@ class StoreCategoriaPaginaTest(TestCase):
         # Cards de hijas + selector lateral + productos de las hijas.
         self.assertIn('HijaL', html)
         self.assertIn(f'/store/categoria/{hija.pk}/', html)
-        self.assertIn('cat-side', html)
+        self.assertIn('cat-side', CSS)
         self.assertIn('ProdL', html)
         self.assertIn('<article', html)
 
@@ -125,7 +132,7 @@ class StoreCategoriaPaginaTest(TestCase):
             precio_compra=1, precio_venta=7, stock=Decimal('2'), categoria=beta)
         html = self.client.get(reverse('core:store_categoria', args=[beta.pk])).content.decode()
         self.assertIn('ProdBeta', html)
-        self.assertIn('cat-side', html)
+        self.assertIn('cat-side', CSS)
         self.assertIn('AlfaH', html)
         self.assertIn(f'/store/categoria/{alfa.pk}/', html)
 
@@ -135,7 +142,7 @@ class StoreCategoriaPaginaTest(TestCase):
         html = self.client.get(reverse('core:store_categoria', args=[beta.pk])).content.decode()
         self.assertNotIn('Más de', html)
         self.assertNotIn('lateral_titulo', html)
-        self.assertIn('cat-side', html)
+        self.assertIn('cat-side', CSS)
         self.assertIn(f'/store/categoria/{padre.pk}/', html)
 
     def test_pagina_categoria_oculta_da_404(self):
@@ -163,7 +170,7 @@ class StoreCategoriaPaginaTest(TestCase):
         for url in (reverse('core:store'), reverse('core:store_buscar'),
                     reverse('core:store_categoria', args=[cat.pk])):
             html = self.client.get(url).content.decode()
-            self.assertNotRegex(html, r'\.ml-nav-inner \{[^}]*overflow-x')
+            self.assertNotRegex(CSS, r'\.ml-nav-inner \{[^}]*overflow-x')
 
     def test_dropdown_agrupa_hijas_en_flyout_como_pos(self):
         padre = Categoria.objects.create(nombre='PadreF', icono='🎃')
@@ -174,7 +181,7 @@ class StoreCategoriaPaginaTest(TestCase):
         # Flyout lateral estilo POS con la hija dentro, no mezclada en plano.
         self.assertIn('nav-dd-sub', html)
         self.assertIn(f'/store/categoria/{hija.pk}/', html)
-        self.assertIn('🎃', html)
+        self.assertIn('festivo-garland', html)
         # Bootstrap Icons cargado para los chevrones.
         self.assertIn('bootstrap-icons', html)
 
@@ -202,7 +209,7 @@ class StoreCategoriaPaginaTest(TestCase):
             # plegable de color distinto para las hijas.
             self.assertIn('id="navCatDrawer"', html)
             self.assertIn('nav-m-toggle', html)
-            self.assertIn('🎃', html)
+            self.assertIn('festivo-garland', html)
             self.assertIn(f'/store/categoria/{padre.pk}/', html)
             self.assertIn(f'/store/categoria/{hija.pk}/', html)
 
@@ -216,12 +223,12 @@ class StoreCategoriaPaginaTest(TestCase):
             html = self.client.get(url).content.decode()
             # Breakpoints móvil/tablet + drawer + viewport en las 3 vistas.
             self.assertIn('name="viewport"', html)
-            self.assertIn('max-width:1024px', html)
-            self.assertIn('max-width:480px', html)
+            self.assertIn('max-width:1024px', CSS)
+            self.assertIn('max-width:480px', CSS)
             self.assertIn('nav-m-drawer', html)
             # En móvil chico se libera espacio: sin guirnalda ni contador.
-            self.assertIn('.hwn-garland{display:none', html)
-            self.assertIn('.ml-nav .count{display:none', html)
+            self.assertIn('.festivo-garland{display:none', CSS)
+            self.assertIn('.ml-nav .count{display:none', CSS)
 
     def test_pagina_categoria_responsive_tablet_movil(self):
         padre = Categoria.objects.create(nombre='PadreR')
@@ -231,10 +238,10 @@ class StoreCategoriaPaginaTest(TestCase):
         html = self.client.get(
             reverse('core:store_categoria', args=[padre.pk])).content.decode()
         # En tablet el lateral se apila arriba (chips horizontales).
-        self.assertIn('.cat-layout{grid-template-columns:1fr', html)
+        self.assertIn('.cat-layout{grid-template-columns:1fr', CSS)
         # En móvil las cards se compactan.
-        self.assertIn('.product-card .img-zone{height:84px', html)
-        self.assertIn('.product-card .stockrow{flex-wrap:wrap', html)
+        self.assertIn('.product-card .img-zone{height:84px', CSS)
+        self.assertIn('.product-card .stockrow{flex-wrap:wrap', CSS)
 
     def test_grid_sin_desborde_horizontal(self):
         # Los items del grid y la columna principal necesitan min-width:0;
@@ -248,10 +255,10 @@ class StoreCategoriaPaginaTest(TestCase):
         for url in (reverse('core:store_categoria', args=[cat.pk]),
                     reverse('core:store_buscar')):
             html = self.client.get(url).content.decode()
-            self.assertIn('.product-card{min-width:0', html)
+            self.assertIn('.product-card{min-width:0', CSS)
         html = self.client.get(
             reverse('core:store_categoria', args=[cat.pk])).content.decode()
-        self.assertIn('.cat-main{min-width:0', html)
+        self.assertIn('.cat-main{min-width:0', CSS)
 
     def test_grid_movil_maximo_dos_columnas(self):
         # En móvil los grids son explícitamente de 2 columnas compactas
@@ -262,10 +269,10 @@ class StoreCategoriaPaginaTest(TestCase):
                     reverse('core:store_categoria', args=[hija.pk]),
                     reverse('core:store_buscar')):
             html = self.client.get(url).content.decode()
-            self.assertIn('.grid{grid-template-columns:repeat(2,minmax(0,1fr))', html)
+            self.assertIn('.grid{grid-template-columns:repeat(2,minmax(0,1fr))', CSS)
         html = self.client.get(
             reverse('core:store_categoria', args=[cat.pk])).content.decode()
-        self.assertIn('.kid-grid{grid-template-columns:repeat(2,minmax(0,1fr))', html)
+        self.assertIn('.kid-grid{grid-template-columns:repeat(2,minmax(0,1fr))', CSS)
 
     def test_cards_muestran_badge_nuevo_solo_recientes(self):
         from django.utils import timezone
@@ -318,7 +325,7 @@ class StoreCategoriaPaginaTest(TestCase):
                     reverse('core:store_categoria', args=[cat.pk]),
                     reverse('core:store_buscar')):
             html = self.client.get(url).content.decode()
-            self.assertIn('object-fit:contain', html)
+            self.assertIn('object-fit:contain', CSS)
 
     def test_header_flexible_sin_aplaste(self):
         # El buscador y la marca deben ceder (min-width:0 + ellipsis),
@@ -328,8 +335,8 @@ class StoreCategoriaPaginaTest(TestCase):
                     reverse('core:store_buscar'),
                     reverse('core:store_categoria', args=[cat.pk])):
             html = self.client.get(url).content.decode()
-            self.assertIn('.ml-search input{min-width:0', html)
-            self.assertIn('.ml-brand .t1,.ml-brand .t2{overflow:hidden', html)
+            self.assertIn('.ml-search input{min-width:0', CSS)
+            self.assertIn('.ml-brand .t1,.ml-brand .t2{overflow:hidden', CSS)
 
     def test_nav_movil_en_una_sola_linea(self):
         # En móvil Solo disponibles va a continuación del selector,
@@ -339,8 +346,8 @@ class StoreCategoriaPaginaTest(TestCase):
                     reverse('core:store_buscar'),
                     reverse('core:store_categoria', args=[cat.pk])):
             html = self.client.get(url).content.decode()
-            self.assertIn('.ml-nav-inner{flex-wrap:nowrap', html)
-            self.assertIn('.ml-nav a,.nav-m-btn{padding:9px 8px', html)
+            self.assertIn('.ml-nav-inner{flex-wrap:nowrap', CSS)
+            self.assertIn('.ml-nav a,.nav-m-btn{padding:9px 8px', CSS)
 
     def test_logo_webp_existe(self):
         # El header referencia logo-donde-clau.webp: debe existir para
