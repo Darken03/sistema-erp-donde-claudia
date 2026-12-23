@@ -221,7 +221,7 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # Sube este valor cada vez que cambies CSS/JS/imágenes y vuelvas a correr
 # collectstatic. Es el cache-buster de los archivos estáticos en CPanel.
-STATIC_VERSION = '20261223-1'
+STATIC_VERSION = '20261223-2'
 
 # Carpeta destino de `collectstatic` (mapeo /static/ en PythonAnywhere).
 STATIC_ROOT = BASE_DIR / 'staticfiles'

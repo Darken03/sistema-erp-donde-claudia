@@ -76,16 +76,7 @@ html[data-theme="dark"][data-festivo] .pos-shell {
   --bg: #171316;
 }
 
-/* --- Banda festiva y guirnalda compartida --- */
-.festivo-bar {
-  background: linear-gradient(90deg, var(--festivo-c1), var(--festivo-c2));
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  padding: 7px 12px;
-  letter-spacing: .03em;
-}
+/* --- Guirnalda compartida --- */
 .festivo-garland {
   display: inline-flex;
   gap: 2px;
@@ -113,4 +104,4 @@ html[data-theme="dark"][data-festivo] .pos-shell {
   position: absolute; top: 0; z-index: 60;
   pointer-events: none; animation: festivo-fall 3.2s linear forwards;
 }
-@media print { .festivo-bar, .festivo-garland, .nav-flake { display: none !important; } }
+@media print { .festivo-garland, .nav-flake { display: none !important; } }

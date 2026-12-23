@@ -28,7 +28,6 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body {% block body_attrs %}{% endblock %}>
-    {% if tema.activo %}<div class="festivo-bar">{{ tema.emoji }} {{ tema.nombre }} · {{ TIENDA.nombre|default:"Donde Clau" }} ✨</div>{% endif %}
     {% block layout %}
     <div class="d-flex">
         {% block sidebar %}

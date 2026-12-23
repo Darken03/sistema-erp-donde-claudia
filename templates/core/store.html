@@ -23,7 +23,6 @@ function toggleStoreTheme(){
 <link href="{% static 'css/festivos.css' %}?v={{ STATIC_VERSION }}" rel="stylesheet">
 </head>
 <body>
-{% if tema.activo %}<div class="festivo-bar">{{ tema.emoji }} {{ tema.nombre }} · {{ TIENDA.nombre|default:"Donde Clau" }} ✨</div>{% endif %}
 <header class="ml-header">
   <div class="ml-row">
     <a class="ml-brand" href="{% url 'core:store' %}">
