@@ -13,3 +13,19 @@ def rango_fecha_local(fecha):
     inicio = timezone.make_aware(datetime.combine(fecha, time.min))
     fin = timezone.make_aware(datetime.combine(fecha, time.max))
     return inicio, fin
+
+
+def rango_mes_local(fecha):
+    """Rango [inicio, fin] consciente de zona para el MES local de `fecha`."""
+    import calendar
+    primer = fecha.replace(day=1)
+    ultimo_dia = calendar.monthrange(fecha.year, fecha.month)[1]
+    ultimo = fecha.replace(day=ultimo_dia)
+    return rango_fecha_local(primer)[0], rango_fecha_local(ultimo)[1]
+
+
+def rango_ano_local(fecha):
+    """Rango [inicio, fin] consciente de zona para el AÑO local de `fecha`."""
+    primer = fecha.replace(month=1, day=1)
+    ultimo = fecha.replace(month=12, day=31)
+    return rango_fecha_local(primer)[0], rango_fecha_local(ultimo)[1]

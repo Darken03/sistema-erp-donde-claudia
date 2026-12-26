@@ -34,7 +34,10 @@ from .forms import (
     ProductoForm, CategoriaForm, EmpleadoForm, PresentacionFormSet,
     AlmacenForm, ConfigTiendaForm, ConfigAparienciaForm, ConfigRegionalForm,
 )
-from .fechas import rango_fecha_local as _rango_fecha_local
+from .fechas import (
+    rango_fecha_local as _rango_fecha_local, rango_fecha_local,
+    rango_mes_local, rango_ano_local,
+)
 from .ganancias import calcular_dia, calcular_rango, detalle_productos_dia
 from .arqueos import (
     abonos_de_turno as _abonos_de_turno,
@@ -7661,17 +7664,26 @@ def arqueos_admin(request):
     MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
                 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre',
                 'diciembre']
+    # IMPORTANTE: filtrar por RANGO LOCAL, nunca por __date=/__year=/__month=.
+    # En MySQL esos lookups se evalúan en UTC y pierden los cierres de la
+    # noche cubana (19:00-23:59 local ya son el día siguiente en UTC):
+    # por eso el filtro por mes/año no cuadraba.
     if periodo == 'dia':
         titulo_historial = f'Historial del día {fecha.strftime("%d/%m/%Y")}'
-        historial_qs = historial_qs.filter(fecha_cierre__date=fecha)
+        _ini, _fin = rango_fecha_local(fecha)
+        historial_qs = historial_qs.filter(
+            fecha_cierre__gte=_ini, fecha_cierre__lte=_fin)
     elif periodo == 'mes':
         titulo_historial = (f'Historial de {MESES_ES[fecha.month - 1]} '
                             f'de {fecha.year}')
+        _ini, _fin = rango_mes_local(fecha)
         historial_qs = historial_qs.filter(
-            fecha_cierre__year=fecha.year, fecha_cierre__month=fecha.month)
+            fecha_cierre__gte=_ini, fecha_cierre__lte=_fin)
     elif periodo == 'ano':
         titulo_historial = f'Historial del año {fecha.year}'
-        historial_qs = historial_qs.filter(fecha_cierre__year=fecha.year)
+        _ini, _fin = rango_ano_local(fecha)
+        historial_qs = historial_qs.filter(
+            fecha_cierre__gte=_ini, fecha_cierre__lte=_fin)
     else:
         titulo_historial = 'Historial de todos los arqueos'
         # periodo 'todos': sin filtro de fecha, se lista TODO el historial.
