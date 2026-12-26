@@ -67,6 +67,25 @@ class ListadoProductosTest(TestCase):
             'categoria': otra.pk})
         self.assertNotContains(r, 'Refresco prueba')
 
+    def test_valor_inventario_por_categoria_invertido_y_recuperar(self):
+        # stock total 12: costo $10 (invertido $120) y precio $20 (recuperar $240)
+        r = self.client.get(reverse('core:productos_listado_imprimir'))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Invertido')
+        self.assertContains(r, 'A recuperar')
+        self.assertContains(r, 'Utilidad potencial')
+        self.assertContains(r, '$120.00')  # invertido por producto y categoría
+        self.assertContains(r, '$240.00')  # a recuperar por producto y categoría
+
+    def test_resumen_de_la_categoria_filtrada(self):
+        r = self.client.get(reverse('core:productos_listado_imprimir'), {
+            'categoria': self.cat.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Bebidas')
+        self.assertContains(r, 'Invertido: <b class="val-inv">$120.00</b>')
+        self.assertContains(r, 'A recuperar: <b class="val-rec">$240.00</b>')
+        self.assertContains(r, 'Utilidad potencial: <b class="val-uti">$120.00</b>')
+
     def test_dashboard_tiene_boton_y_no_carga_la_tabla(self):
         r = self.client.get(reverse('core:dashboard'))
         self.assertEqual(r.status_code, 200)

@@ -346,7 +346,8 @@ def _listado_inventario_productos(categoria_id=None, almacen_id=None):
     categorias = []
     categoria_actual = None
     totales = {'productos': 0, 'pos': Decimal('0'),
-               'almacen': Decimal('0'), 'total': Decimal('0')}
+               'almacen': Decimal('0'), 'total': Decimal('0'),
+               'invertido': Decimal('0'), 'recuperar': Decimal('0')}
     for p in productos:
         cat = p.categoria
         if categoria_actual is None or (cat.pk if cat else None) != categoria_actual:
@@ -354,9 +355,19 @@ def _listado_inventario_productos(categoria_id=None, almacen_id=None):
             categorias.append({
                 'categoria': cat,
                 'productos': [],
+                'pos': Decimal('0'),
+                'almacen': Decimal('0'),
+                'total': Decimal('0'),
+                'invertido': Decimal('0'),
+                'recuperar': Decimal('0'),
             })
         stock_pos = Decimal(str(p.stock or 0))
         stock_almacen = por_producto.get(p.pk, Decimal('0'))
+        stock_total = stock_pos + stock_almacen
+        costo = Decimal(str(p.precio_compra or 0))
+        precio = Decimal(str(p.precio_venta or 0))
+        valor_costo = stock_total * costo
+        valor_venta = stock_total * precio
         imagen = ''
         try:
             if p.imagen:
@@ -368,15 +379,27 @@ def _listado_inventario_productos(categoria_id=None, almacen_id=None):
             'imagen': imagen,
             'stock_pos': stock_pos,
             'stock_almacen': stock_almacen,
-            'stock_total': stock_pos + stock_almacen,
-            'costo': p.precio_compra,
-            'precio': p.precio_venta,
+            'stock_total': stock_total,
+            'costo': costo,
+            'precio': precio,
+            'valor_costo': valor_costo,
+            'valor_venta': valor_venta,
         }
         categorias[-1]['productos'].append(fila)
+        categorias[-1]['pos'] += stock_pos
+        categorias[-1]['almacen'] += stock_almacen
+        categorias[-1]['total'] += stock_total
+        categorias[-1]['invertido'] += valor_costo
+        categorias[-1]['recuperar'] += valor_venta
         totales['productos'] += 1
         totales['pos'] += stock_pos
         totales['almacen'] += stock_almacen
-        totales['total'] += fila['stock_total']
+        totales['total'] += stock_total
+        totales['invertido'] += valor_costo
+        totales['recuperar'] += valor_venta
+    totales['ganancia'] = totales['recuperar'] - totales['invertido']
+    for cat in categorias:
+        cat['ganancia'] = cat['recuperar'] - cat['invertido']
     return categorias, totales
 
 

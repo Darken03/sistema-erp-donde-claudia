@@ -18,7 +18,13 @@
   .no-print a { color:#4b3aa6; text-decoration:none; font-weight:bold; }
   .cat { margin-top:22px; }
   .cat:last-of-type { margin-bottom:0; }
-  .cat h2 { font-size:15px; background:#f2effc; color:#4b3aa6; border-left:4px solid #6f53d9; padding:9px 12px; margin:0 0 8px; border-radius:4px; }
+  .cat h2 { font-size:15px; background:#f2effc; color:#4b3aa6; border-left:4px solid #6f53d9; padding:9px 12px; margin:0 0 8px; border-radius:4px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .cat-vals { font-size:12.5px; font-weight:bold; }
+  .cat-vals .val-inv { color:#b45309; }
+  .cat-vals .val-rec { color:#166534; }
+  .cat-vals .val-uti { color:#6d28d9; }
+  .resumen-cat { background:#fdf6ec; border:1px solid #e5d5b8; border-radius:6px; padding:10px 14px; margin:0 0 16px; font-size:13.5px; }
+  .resumen-cat b { font-family:'Courier New',monospace; }
   table { width:100%; border-collapse:collapse; }
   thead { display:table-header-group; }
   tr { break-inside:avoid; page-break-inside:avoid; }
@@ -26,6 +32,7 @@
   th { background:#f7f6fb; color:#555; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
   th:first-child, td:first-child { text-align:left; }
   tbody tr:nth-child(even) td { background:#fbfafd; }
+  tfoot td { background:#f3f0fb; font-weight:bold; }
   .prod { display:flex; align-items:center; gap:12px; }
   .thumb { width:56px; height:56px; object-fit:cover; border-radius:7px; flex-shrink:0; border:1px solid #e2e2ea; }
   .nombre { display:block; font-weight:bold; font-size:13.5px; }
@@ -82,9 +89,24 @@
   {% if almacen_id %}· Almacén filtrado{% endif %}
 </div>
 
+{% if categorias|length == 1 %}
+<div class="resumen-cat">
+  <strong>{{ categorias.0.categoria.nombre|default:"Sin categoría" }}</strong> ·
+  Invertido: <b class="val-inv">${{ categorias.0.invertido|floatformat:2 }}</b> ·
+  A recuperar: <b class="val-rec">${{ categorias.0.recuperar|floatformat:2 }}</b> ·
+  Utilidad potencial: <b class="val-uti">${{ categorias.0.ganancia|floatformat:2 }}</b>
+</div>
+{% endif %}
+
 {% for cat in categorias %}
 <div class="cat">
-  <h2>{{ cat.categoria.nombre|default:"Sin categoría" }} ({{ cat.productos|length }})</h2>
+  <h2>
+    <span>{{ cat.categoria.nombre|default:"Sin categoría" }} ({{ cat.productos|length }})</span>
+    <span class="cat-vals">
+      Invertido: <span class="val-inv">${{ cat.invertido|floatformat:2 }}</span>
+      · A recuperar: <span class="val-rec">${{ cat.recuperar|floatformat:2 }}</span>
+    </span>
+  </h2>
   <table>
     <thead>
       <tr>
@@ -94,6 +116,8 @@
         <th>Stock Total</th>
         <th>Costo</th>
         <th>Precio</th>
+        <th>Valor costo</th>
+        <th>Valor venta</th>
       </tr>
     </thead>
     <tbody>
@@ -113,9 +137,23 @@
         <td class="mono"><strong>{{ p.stock_total|floatformat:3 }}</strong></td>
         <td class="mono">${{ p.costo|floatformat:2 }}</td>
         <td class="mono">${{ p.precio|floatformat:2 }}</td>
+        <td class="mono">${{ p.valor_costo|floatformat:2 }}</td>
+        <td class="mono">${{ p.valor_venta|floatformat:2 }}</td>
       </tr>
       {% endfor %}
     </tbody>
+    <tfoot>
+      <tr>
+        <td>Subtotal {{ cat.categoria.nombre|default:"Sin categoría" }}</td>
+        <td class="mono">{{ cat.pos|floatformat:3 }}</td>
+        {% if mostrar_almacen %}<td class="mono">{{ cat.almacen|floatformat:3 }}</td>{% endif %}
+        <td class="mono">{{ cat.total|floatformat:3 }}</td>
+        <td class="mono">—</td>
+        <td class="mono">—</td>
+        <td class="mono">${{ cat.invertido|floatformat:2 }}</td>
+        <td class="mono">${{ cat.recuperar|floatformat:2 }}</td>
+      </tr>
+    </tfoot>
   </table>
 </div>
 {% empty %}
@@ -128,7 +166,12 @@
     <td class="mono">{{ totales.pos|floatformat:3 }}</td>
     {% if mostrar_almacen %}<td class="mono">{{ totales.almacen|floatformat:3 }}</td>{% endif %}
     <td class="mono">{{ totales.total|floatformat:3 }}</td>
-    <td colspan="2"></td>
+    <td class="mono" colspan="2">Invertido: ${{ totales.invertido|floatformat:2 }}</td>
+    <td class="mono" colspan="2">A recuperar: ${{ totales.recuperar|floatformat:2 }}</td>
+  </tr>
+  <tr>
+    <td colspan="{% if mostrar_almacen %}6{% else %}5{% endif %}">Utilidad potencial general</td>
+    <td class="mono" colspan="2">${{ totales.ganancia|floatformat:2 }}</td>
   </tr>
 </table>
 
