@@ -17,11 +17,27 @@ TEMA_NORMAL = {
     'clave': '',
     'nombre': 'Normal',
     'emoji': '',
+    'emojis': [],
     'color': '#6f53d9',
     'color2': '#8a6cf0',
     'activo': False,
     'inicio': None,
     'fin': None,
+}
+
+EMOJIS_POR_TEMA = {
+    'navidad': ['🎄', '⭐', '🎁', '❄️', '🔔', '🦌', '✨'],
+    'ano_nuevo': ['🎆', '🎇', '🥂', '✨', '🎉', '🎊'],
+    'halloween': ['🎃', '👻', '🦇', '🍬', '🕷️', '🕯️'],
+    'dia_muertos': ['💀', '💐', '🕯️', '🦋', '🌼', '✨'],
+    'accion_gracia': ['🦃', '🍂', '🥧', '🍁', '🌾', '✨'],
+    'san_valentin': ['💘', '❤️', '🌹', '💌', '💕', '✨'],
+    'carnaval': ['🎭', '🎉', '🎊', '🪅', '🎈', '✨'],
+    'semana_santa': ['✝️', '🕊️', '🕯️', '🌿', '✨'],
+    'dia_madres': ['💐', '💖', '🌸', '🎁', '🌷', '✨'],
+    'dia_nino': ['🎈', '🎁', '🧸', '🎠', '🍭', '✨'],
+    'dia_padres': ['👔', '🤝', '🎉', '🎁', '⭐', '✨'],
+    'dia_rebelion': ['🇨🇺', '⭐', '🎉', '🎊', '✨'],
 }
 
 
@@ -113,10 +129,12 @@ def tema_actual(fecha=None):
     for clave, nombre, emoji, color, color2, ini, fin in sorted(
             candidatos, key=lambda r: prioridad.get(r[0], 9)):
         if ini <= fecha <= fin:
+            emojis = EMOJIS_POR_TEMA.get(clave, [emoji] if emoji else [])
             return {
                 'clave': clave,
                 'nombre': nombre,
                 'emoji': emoji,
+                'emojis': emojis,
                 'color': color,
                 'color2': color2,
                 'activo': True,

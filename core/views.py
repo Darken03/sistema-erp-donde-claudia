@@ -6856,7 +6856,7 @@ def mostrador_carrusel(request):
         prods = [p for p in qs if Decimal(str(p.stock or 0)) > 0]
     random.shuffle(prods)
     items = []
-    for p in prods[:12]:
+    for p in prods[:24]:
         pres = p.presentacion_default()
         items.append({
             'id': p.pk,

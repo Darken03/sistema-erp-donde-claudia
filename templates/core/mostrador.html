@@ -49,10 +49,7 @@
   @keyframes spin { to { transform:rotate(360deg); } }
   .store-info { flex:1; min-width:0; }
   .store-name { font-size:32px; font-weight:800; letter-spacing:-.5px;
-    background:linear-gradient(90deg,#fff,#c4b5fd 60%,#fff); background-size:200% auto;
-    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
-    animation:shine 6s linear infinite; }
-  @keyframes shine { to { background-position:200% center; } }
+    color:#ffffff; text-shadow:0 2px 20px rgba(139,92,246,.75), 0 1px 3px rgba(0,0,0,.6); }
   .tagline { font-size:13.5px; opacity:.65; margin-top:4px; }
   .clock { text-align:center; }
   .clock .time { font-size:30px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:1px; }
@@ -184,27 +181,36 @@
   html[data-festivo] body.mostrador-screen .orb.o1 { background:radial-gradient(circle,var(--festivo-c1),transparent 65%); }
   html[data-festivo] body.mostrador-screen .orb.o2 { background:radial-gradient(circle,var(--festivo-c2),transparent 65%); }
   html[data-festivo] body.mostrador-screen .store-name {
-    background:linear-gradient(90deg,#fff,var(--festivo-c1) 55%,#fff); background-size:200% auto;
+    color:#ffffff;
+    text-shadow:0 2px 22px var(--festivo-c1), 0 1px 3px rgba(0,0,0,.7);
   }
   html[data-festivo] body.mostrador-screen .cd-header { border-bottom-color:var(--festivo-c1); }
 
   /* ===== Carrusel de productos en reposo (30 s sin carrito) ===== */
-  .carousel-box { display:none; margin:6px 0 4px; animation:carouselIn .7s ease-out; }
+  .carousel-box { display:none; margin:6px 0 4px; animation:carouselIn .7s ease-out; position:relative; }
   .carousel-box.show { display:block; }
+  .car-rain { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .car-rain span { position:absolute; top:-48px; opacity:0;
+    animation:carRainFall 3.6s linear forwards; }
+  @keyframes carRainFall {
+    0% { transform:translateY(0) rotate(0deg); opacity:0; }
+    12% { opacity:.8; }
+    85% { opacity:.7; }
+    100% { transform:translateY(108vh) rotate(320deg); opacity:0; }
+  }
+  .carousel-head, .carousel-viewport { position:relative; z-index:1; }
   @keyframes carouselIn { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
   .carousel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 16px; }
   .carousel-head h3 { font-size:24px; font-weight:800; display:flex; align-items:center; gap:10px;
-    background:linear-gradient(90deg,#fde68a,#fff,#c4b5fd); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+    color:#fde68a; text-shadow:0 2px 18px rgba(251,191,36,.55), 0 1px 3px rgba(0,0,0,.7); }
   .carousel-head .hint { font-size:13px; opacity:.65; }
-  .carousel-viewport { overflow:hidden; border-radius:22px;
-    mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent); }
-  .carousel-track { display:flex; gap:20px; width:max-content;
-    animation:marquee var(--dur,30s) ease-in-out infinite alternate; }
-  .carousel-viewport:hover .carousel-track { animation-play-state:paused; }
-  @keyframes marquee { from { transform:translateX(0); } to { transform:translateX(calc(-1 * var(--shift,0px))); } }
+  .carousel-viewport { overflow:hidden; border-radius:22px; }
+  .carousel-track { display:flex; gap:24px; width:100%; justify-content:center; }
+  .carousel-track.slide-in .car-card { animation:carIn .6s ease-out backwards; }
+  @keyframes carIn { from { opacity:0; transform:translateY(22px) scale(.94); } to { opacity:1; transform:none; } }
   .car-card {
-    width:240px; flex-shrink:0; border-radius:20px; overflow:hidden; text-align:center;
+    position:relative; z-index:2;
+    flex:1 1 0; max-width:340px; min-width:0; border-radius:20px; overflow:hidden; text-align:center;
     background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
     border:1px solid rgba(255,255,255,.20); box-shadow:0 16px 36px -14px rgba(0,0,0,.7);
     backdrop-filter:blur(10px); transition:transform .3s ease, border-color .3s ease;
@@ -242,8 +248,8 @@
   }
   body.carousel-mode .carousel-head h3 { font-size:clamp(28px,4vw,46px); letter-spacing:-.5px; }
   body.carousel-mode .carousel-head .hint { font-size:15px; opacity:.75; }
-  body.carousel-mode .carousel-track { gap:28px; }
-  body.carousel-mode .car-card { width:clamp(240px,22vw,320px); border-radius:26px; }
+  body.carousel-mode .carousel-track { gap:30px; }
+  body.carousel-mode .car-card { max-width:clamp(260px,22vw,360px); border-radius:26px; }
   body.carousel-mode .car-img { height:clamp(180px,24vh,260px); }
   body.carousel-mode .car-img .noimg { font-size:74px; }
   body.carousel-mode .car-body { padding:18px 18px 24px; }
@@ -252,6 +258,31 @@
   body.carousel-mode .car-price { font-size:clamp(22px,2vw,30px); padding:6px 20px; }
   body.carousel-mode .car-tag { font-size:12px; }
 
+  /* Emojis festivos flotando en el fondo */
+  .fest-emoji {
+    position:absolute; font-size:32px; opacity:.22; pointer-events:none;
+    animation:festFloat 12s ease-in-out infinite alternate;
+  }
+  @keyframes festFloat {
+    from { transform:translateY(0) rotate(-10deg); }
+    to { transform:translateY(-32px) rotate(12deg); }
+  }
+  .fest-strip { display:inline-flex; gap:8px; font-size:20px; margin-left:10px; vertical-align:middle; }
+  .fest-strip span { animation:festBob 2.6s ease-in-out infinite; }
+  .fest-strip span:nth-child(2n){ animation-delay:.4s; }
+  .fest-strip span:nth-child(3n){ animation-delay:.8s; }
+  @keyframes festBob { 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-5px); } }
+
+  @media (max-width:900px) {
+    .carousel-track { flex-wrap:wrap; gap:16px; }
+    .car-card { flex:1 1 calc(50% - 8px); max-width:none; }
+    body.carousel-mode .car-card { max-width:none; }
+  }
+  @media (max-width:560px) {
+    .car-card { flex:1 1 100%; }
+    .car-img { height:150px; }
+    .fest-strip { font-size:15px; }
+  }
   @media (max-width:768px) {
     .cd-header { flex-wrap:wrap; justify-content:center; text-align:center; padding:16px; gap:12px; }
     .store-info { flex-basis:100%; order:2; } .store-name { font-size:23px; }
@@ -262,8 +293,8 @@
   }
 </style>
 </head>
-<body class="mostrador-screen">
-  <div class="bg"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
+<body class="mostrador-screen" data-festivo-emojis="{{ tema.emojis|join:',' }}">
+  <div class="bg"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div id="festEmojis"></div></div>
   <div id="confetti"></div>
   <div id="addedToast"></div>
 
@@ -271,7 +302,10 @@
     <div class="logo-ring"><img src="{% static 'img/logo-donde-clau.png' %}" alt="Donde Clau"></div>
     <div class="store-info">
       <div class="store-name">Bienvenido a Donde Clau</div>
-      <div class="tagline">Gracias por su compra · Sus productos aparecen aquí en vivo</div>
+      <div class="tagline">
+        {% if tema.activo %}<span class="fest-strip">{% for e in tema.emojis %}<span>{{ e }}</span>{% endfor %}</span> Especial {{ tema.nombre }} · {% endif %}
+        Gracias por su compra · Sus productos aparecen aquí en vivo
+      </div>
     </div>
     <div class="clock"><div class="time" id="clockTime">--:--</div><div class="date" id="clockDate"></div></div>
     <div class="payable">
@@ -295,9 +329,10 @@
       </div>
       <div id="itemsBox"></div>
       <div class="carousel-box" id="carouselBox">
+        <div class="car-rain" id="carRain"></div>
         <div class="carousel-head">
-          <h3>✨ Destacados de la casa</h3>
-          <span class="hint">Productos seleccionados para ti</span>
+          <h3>{% if tema.activo %}<span class="fest-strip">{% for e in tema.emojis %}<span>{{ e }}</span>{% endfor %}</span>{% else %}✨{% endif %} Destacados de la casa</h3>
+          <span class="hint">{% if tema.activo %}Especial {{ tema.nombre }} · {% endif %}Productos seleccionados para ti</span>
         </div>
         <div class="carousel-viewport"><div class="carousel-track" id="carouselTrack"></div></div>
       </div>
@@ -317,6 +352,7 @@
   var itemsBox = document.getElementById('itemsBox');
   var carouselBox = document.getElementById('carouselBox');
   var carouselTrack = document.getElementById('carouselTrack');
+  var carRain = document.getElementById('carRain');
   var emptyBox = document.getElementById('emptyBox');
   var thanksBox = document.getElementById('thanksBox');
   var totalTop = document.getElementById('totalTop');
@@ -348,45 +384,75 @@
   var emptySince = null, carouselOn = false, carouselData = null;
   var IDLE_MS = 30000;  // 30 s de reposo sin nada en el carrito
 
-  /* Carrusel de productos marcados por el admin (al azar, en bucle) */
+  /* Carrusel: 4 productos a la vez, cambiando cada 5 segundos */
+  var CAR_SIZE = 4, ROTATE_MS = 5000, rotateTimer = null, carPage = 0;
+  var rainTimer = null;
+  var FEST_EMOJIS = (document.body.dataset.festivoEmojis || '').split(',').filter(Boolean);
+  if (!FEST_EMOJIS.length) FEST_EMOJIS = ['✨', '⭐', '🎁', '🎉'];
+  function gotaEmoji(){
+    if (!carRain) return;
+    var s = document.createElement('span');
+    s.textContent = FEST_EMOJIS[Math.floor(Math.random() * FEST_EMOJIS.length)];
+    s.style.left = (Math.random() * 98) + '%';
+    s.style.fontSize = (20 + Math.random() * 26) + 'px';
+    s.style.animationDuration = (2.6 + Math.random() * 2.2) + 's';
+    s.style.animationDelay = (Math.random() * .3) + 's';
+    carRain.appendChild(s);
+    setTimeout(function(){ s.remove(); }, 5500);
+  }
+
+  function tarjetaHtml(p, idx){
+    var img = p.imagen
+      ? '<img src="' + esc(p.imagen) + '" alt="" loading="lazy" onerror="this.remove()">'
+      : '<span class="noimg">🛍️</span>';
+    return '<div class="car-card" style="animation-delay:' + (idx * 0.08) + 's">'
+      + '<div class="car-img">' + img + '</div>'
+      + '<div class="car-body">'
+      + '<div class="car-cat">' + esc(p.categoria || 'Destacado') + '</div>'
+      + '<div class="car-name">' + esc(p.nombre) + '</div>'
+      + '<span class="car-price">' + money(p.precio) + '</span>'
+      + '<span class="car-tag">' + esc(p.etiqueta || 'Unidad') + '</span>'
+      + '</div></div>';
+  }
+  function renderGrupo(){
+    var total = carouselData.length;
+    if (!total) return;
+    var visibles = [], inicio = (carPage * CAR_SIZE) % total;
+    for (var i = 0; i < Math.min(CAR_SIZE, total); i++){
+      visibles.push(carouselData[(inicio + i) % total]);
+    }
+    if (total < CAR_SIZE) visibles = carouselData; // sin repeticiones si hay <4
+    carouselTrack.innerHTML = visibles.map(tarjetaHtml).join('');
+    carouselTrack.classList.remove('slide-in');
+    void carouselTrack.offsetWidth;
+    carouselTrack.classList.add('slide-in');
+    carPage++;
+  }
   function pintarCarrusel(productos){
     if (!productos || !productos.length){
+      clearInterval(rotateTimer); rotateTimer = null;
+      clearInterval(rainTimer); rainTimer = null;
+      if (carRain) carRain.innerHTML = '';
       carouselBox.classList.remove('show');
       document.body.classList.remove('carousel-mode');
       carouselOn = false;
       return;
     }
-    var unaVuelta = productos.map(function(p){
-      var img = p.imagen
-        ? '<img src="' + esc(p.imagen) + '" alt="" loading="lazy" onerror="this.remove()">'
-        : '<span class="noimg">🛍️</span>';
-      return '<div class="car-card">'
-        + '<div class="car-img">' + img + '</div>'
-        + '<div class="car-body">'
-        + '<div class="car-cat">' + esc(p.categoria || 'Destacado') + '</div>'
-        + '<div class="car-name">' + esc(p.nombre) + '</div>'
-        + '<span class="car-price">' + money(p.precio) + '</span>'
-        + '<span class="car-tag">' + esc(p.etiqueta || 'Unidad') + '</span>'
-        + '</div></div>';
-    }).join('');
-    // Cada producto aparece UNA SOLA VEZ: el desplazamiento se calcula
-    // según el ancho real de la pista y va y viene suavemente (alternate).
-    carouselTrack.innerHTML = unaVuelta;
-    var viewport = carouselTrack.parentElement;
-    var shift = Math.max(0, carouselTrack.scrollWidth - viewport.clientWidth);
-    carouselTrack.style.setProperty('--shift', shift + 'px');
-    carouselTrack.style.setProperty('--dur', Math.max(14, shift / 38) + 's');
-    carouselTrack.style.animation = 'none';
-    void carouselTrack.offsetWidth;
-    carouselTrack.style.animation = '';
+    carouselData = productos;
+    carPage = 0;
+    renderGrupo();
+    clearInterval(rotateTimer);
+    rotateTimer = setInterval(function(){
+      if (carPage * CAR_SIZE >= carouselData.length) cargarCarrusel();
+      else renderGrupo();
+    }, ROTATE_MS);
   }
   function cargarCarrusel(){
     fetch(CARRUSEL_URL, {cache:'no-store'}).then(function(r){
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     }).then(function(d){
-      carouselData = d.productos || [];
-      if (carouselOn) pintarCarrusel(carouselData);
+      if (carouselOn) pintarCarrusel(d.productos || []);
     }).catch(function(){});
   }
   function setCarousel(on){
@@ -397,6 +463,13 @@
     if (on){
       if (carouselData) pintarCarrusel(carouselData);
       else cargarCarrusel();
+      clearInterval(rainTimer);
+      for (var i = 0; i < 8; i++) gotaEmoji();
+      rainTimer = setInterval(gotaEmoji, 320);
+    } else {
+      clearInterval(rotateTimer); rotateTimer = null;
+      clearInterval(rainTimer); rainTimer = null;
+      if (carRain) carRain.innerHTML = '';
     }
   }
   function revisarReposo(){
@@ -415,6 +488,23 @@
     } catch(e){}
   }
   tickClock(); setInterval(tickClock, 10000);
+
+  /* Emojis de la festividad flotando en el fondo del mostrador */
+  (function(){
+    var box = document.getElementById('festEmojis');
+    if (!box || !FEST_EMOJIS.length) return;
+    for (var i = 0; i < 14; i++){
+      var s = document.createElement('span');
+      s.className = 'fest-emoji';
+      s.textContent = FEST_EMOJIS[i % FEST_EMOJIS.length];
+      s.style.left = (4 + Math.random() * 90) + '%';
+      s.style.top = (5 + Math.random() * 85) + '%';
+      s.style.fontSize = (22 + Math.random() * 26) + 'px';
+      s.style.animationDuration = (8 + Math.random() * 8) + 's';
+      s.style.animationDelay = (Math.random() * 4) + 's';
+      box.appendChild(s);
+    }
+  })();
 
   /* Total con conteo animado + rebote */
   function animarTotal(hasta){
