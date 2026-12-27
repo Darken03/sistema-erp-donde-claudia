@@ -98,6 +98,9 @@ class MostradorCarruselTest(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'grid-template-columns:repeat(4,minmax(0,1fr))')
         self.assertContains(r, 'actualizarAutoScroll')
+        # Imágenes completas (sin recorte) en carrusel y carrito
+        self.assertContains(r, 'max-width:100%; max-height:100%')
+        self.assertNotIn('object-fit:cover', r.content.decode())
 
     def test_formulario_producto_tiene_pleca_carrusel(self):
         r = self.client.get(reverse('core:producto_editar', args=[self.p3.pk]))
