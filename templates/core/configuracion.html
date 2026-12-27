@@ -5,11 +5,16 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <h2 class="mb-0"><i class="bi bi-gear me-2"></i>Configuración</h2>
-    {% if multi %}
-    <span class="badge bg-success"><i class="bi bi-hdd-stack me-1"></i>Multi-almacén activo</span>
-    {% else %}
-    <span class="badge bg-secondary">1 almacén</span>
-    {% endif %}
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="{% url 'core:apps_admin' %}" class="btn btn-outline-primary" title="Descargar las apps del negocio (ERP, mostrador, tienda)">
+            <i class="bi bi-phone me-1"></i> Apps del negocio
+        </a>
+        {% if multi %}
+        <span class="badge bg-success"><i class="bi bi-hdd-stack me-1"></i>Multi-almacén activo</span>
+        {% else %}
+        <span class="badge bg-secondary">1 almacén</span>
+        {% endif %}
+    </div>
 </div>
 
 <div class="card border-0 shadow-sm mb-4">

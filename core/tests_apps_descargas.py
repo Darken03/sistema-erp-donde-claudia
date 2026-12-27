@@ -104,7 +104,11 @@ class AppsDescargasTest(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r['Content-Type'], 'application/vnd.android.package-archive')
 
-    def test_menu_lateral_del_admin_tiene_apps(self):
+    def test_boton_de_apps_dentro_de_configuracion(self):
         self.client.login(username='apps_admin', password='x12345')
-        r = self.client.get(reverse('core:dashboard'))
+        # El botón vive en Configuración, no en el menú lateral.
+        r = self.client.get(reverse('core:configuracion'))
         self.assertContains(r, reverse('core:apps_admin'))
+        self.assertContains(r, 'Apps del negocio')
+        r = self.client.get(reverse('core:dashboard'))
+        self.assertNotContains(r, 'href="/apps-internas/"')
