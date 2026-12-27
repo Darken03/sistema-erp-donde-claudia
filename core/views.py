@@ -409,17 +409,30 @@ def _listado_inventario_productos(categoria_id=None, almacen_id=None):
 @requiere_admin
 @require_POST
 def productos_carrusel_todos(request):
-    """Marca o desmarca «Carrusel» en todos los productos activos a la vez."""
+    """Marca productos CON STOCK para el carrusel, o los desmarca todos."""
     accion = request.POST.get('accion')
     if accion not in ('marcar', 'desmarcar'):
         messages.error(request, 'Acción no válida.')
         return redirect('core:producto_lista')
-    valor = (accion == 'marcar')
-    total = Producto.objects.filter(activo=True).update(en_carrusel=valor)
+    if accion == 'desmarcar':
+        total = Producto.objects.filter(activo=True).update(en_carrusel=False)
+        messages.success(request, f'{total} producto(s) desmarcados del carrusel.')
+        return redirect('core:producto_lista')
+
+    try:
+        limite = int(request.POST.get('limite') or 0)
+    except (TypeError, ValueError):
+        limite = 0
+    disponibles = list(Producto.objects.filter(
+        activo=True, visible_pos=True, stock__gt=0).order_by('?'))
+    elegidos = disponibles[:limite] if limite > 0 else disponibles
+    Producto.objects.filter(activo=True).update(en_carrusel=False)
+    Producto.objects.filter(pk__in=[p.pk for p in elegidos]).update(
+        en_carrusel=True)
     messages.success(
         request,
-        f'{total} producto(s) {"marcados" if valor else "desmarcados"} '
-        'para el carrusel del mostrador.')
+        f'{len(elegidos)} producto(s) con stock > 0 marcados para el '
+        f'carrusel (de {len(disponibles)} disponibles).')
     return redirect('core:producto_lista')
 
 

@@ -110,7 +110,7 @@
   .avatar { width:76px; height:76px; flex-shrink:0; border-radius:22px; display:grid; place-items:center;
     font-size:30px; font-weight:800; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.4);
     border:1px solid rgba(255,255,255,.25); box-shadow:inset 0 1px 0 rgba(255,255,255,.3); overflow:hidden; }
-  .avatar img { width:100%; height:100%; object-fit:cover; }
+  .avatar img { width:100%; height:100%; object-fit:contain; background:#fff; padding:4px; }
   .cd-item.is-new .avatar { animation:iconPop .55s cubic-bezier(.34,1.8,.64,1); }
   @keyframes iconPop { 0% { transform:scale(.4) rotate(-14deg);} 60% { transform:scale(1.18) rotate(4deg);} 100% { transform:scale(1);} }
   .item-name { font-size:17px; font-weight:700; word-break:break-word; line-height:1.25; }
@@ -218,8 +218,8 @@
     backdrop-filter:blur(10px); transition:transform .3s ease, border-color .3s ease;
   }
   .car-card:hover { transform:translateY(-6px) scale(1.02); border-color:rgba(253,230,138,.75); }
-  .car-img { height:170px; display:grid; place-items:center; background:rgba(255,255,255,.08); overflow:hidden; }
-  .car-img img { width:100%; height:100%; object-fit:cover; }
+  .car-img { height:170px; display:grid; place-items:center; background:rgba(255,255,255,.94); overflow:hidden; }
+  .car-img img { width:100%; height:100%; object-fit:contain; object-position:center; background:#fff; padding:8px; }
   .car-img .noimg { font-size:56px; opacity:.85; }
   .car-body { padding:14px 16px 18px; }
   .car-cat { font-size:10.5px; text-transform:uppercase; letter-spacing:.09em; opacity:.6; }

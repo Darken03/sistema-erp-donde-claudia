@@ -60,25 +60,32 @@ class MostradorCarruselTest(TestCase):
         self.assertIn(reverse('core:mostrador_carrusel'), html)
         self.assertContains(r, 'data-festivo="navidad"')
 
-    def test_marcar_todos_y_carrusel_devuelve_cuatro_unicos(self):
-        r = self.client.post(reverse('core:productos_carrusel_todos'),
-                             {'accion': 'marcar'})
-        self.assertEqual(r.status_code, 302)
-        for p in (self.p1, self.p2, self.p3, self.p4):
-            p.refresh_from_db()
-            self.assertTrue(p.en_carrusel)
-        # Un quinto producto disponible para tener variedad de sobra.
+    def test_marcar_solo_con_stock_y_limite(self):
+        # 5 productos con stock (p1,p2,p3 + 2 nuevos) y 1 agotado (p4).
         p5 = Producto.objects.create(
             nombre='Botella5', codigo='C5', categoria=self.cat,
             unidad_medida='unidades', precio_compra=D('10'),
-            precio_venta=D('35'), stock=D('4'), en_carrusel=True)
-        ids = [x['id'] for x in self.client.get(
-            reverse('core:mostrador_carrusel')).json()['productos']]
-        # Sin repetidos y al menos 4 disponibles (p4 está agotado).
+            precio_venta=D('35'), stock=D('4'))
+        p6 = Producto.objects.create(
+            nombre='Botella6', codigo='C6', categoria=self.cat,
+            unidad_medida='unidades', precio_compra=D('10'),
+            precio_venta=D('36'), stock=D('4'))
+
+        r = self.client.post(reverse('core:productos_carrusel_todos'),
+                             {'accion': 'marcar', 'limite': '20'})
+        self.assertEqual(r.status_code, 302)
+        for p in (self.p1, self.p2, self.p3, p5, p6):
+            p.refresh_from_db()
+            self.assertTrue(p.en_carrusel)
+        self.p4.refresh_from_db()
+        self.assertFalse(self.p4.en_carrusel)  # sin stock NO se marca
+
+        data = self.client.get(reverse('core:mostrador_carrusel')).json()
+        ids = [x['id'] for x in data['productos']]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertGreaterEqual(len(ids), 4)
-        self.assertNotIn(self.p4.pk, ids)
-        self.assertIn(p5.pk, ids)
+        self.assertEqual(set(ids), {self.p1.pk, self.p2.pk, self.p3.pk,
+                                    p5.pk, p6.pk})
+        self.assertEqual(data['total_marcados'], 5)
 
         r = self.client.post(reverse('core:productos_carrusel_todos'),
                              {'accion': 'desmarcar'})
