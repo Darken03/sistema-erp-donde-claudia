@@ -2,7 +2,9 @@
 <html lang="es" data-theme="light" data-festivo="{{ tema.clave }}">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6f53d9">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Buscar — {{ TIENDA.nombre|default:"Donde Clau" }}</title>
 <link rel="icon" href="{% static 'img/logo-donde-clau.png' %}">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -113,6 +115,8 @@ function toggleStoreTheme(){
   </div>
   <div class="foot-bottom">Copyright © 2026 - {{ TIENDA.nombre|default:"Donde Clau" }}. Todos los derechos reservados.</div>
 </footer>
+
+{% include "core/_store_bottom_nav.html" with active="buscar" %}
 
 <script>
 (function(){

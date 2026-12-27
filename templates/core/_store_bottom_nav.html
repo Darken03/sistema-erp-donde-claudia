@@ -1,0 +1,54 @@
+{% load static %}{# ===== Barra inferior estilo app (solo móvil, como Facebook) ===== #}
+<nav class="store-bottom-nav" id="storeBottomNav" aria-label="Navegación de la tienda">
+  <a href="{% url 'core:store' %}" class="bn-item{% if active == 'inicio' %} active{% endif %}">
+    <i class="bi bi-house-door-fill"></i><span>Inicio</span>
+  </a>
+  <button type="button" data-bn="categorias" class="bn-item{% if active == 'categorias' %} active{% endif %}">
+    <i class="bi bi-grid-3x3-gap-fill"></i><span>Categorías</span>
+  </button>
+  <button type="button" data-bn="buscar" class="bn-item{% if active == 'buscar' %} active{% endif %}">
+    <i class="bi bi-search"></i><span>Buscar</span>
+  </button>
+  <a href="{% url 'core:store' %}#tendencias" class="bn-item{% if active == 'tendencias' %} active{% endif %}">
+    <i class="bi bi-fire"></i><span>Tendencias</span>
+  </a>
+  <button type="button" data-bn="arriba" class="bn-item">
+    <i class="bi bi-arrow-bar-up"></i><span>Arriba</span>
+  </button>
+</nav>
+<script>
+(function(){
+  /* Acciones de la barra inferior */
+  function abrirCategorias(){
+    var b = document.getElementById('navCatBtnM');
+    if (b){ b.click(); }
+    else { window.location.href = "{% url 'core:store' %}"; }
+  }
+  function buscar(){
+    window.scrollTo({top:0, behavior:'smooth'});
+    var q = document.getElementById('q');
+    if (q) setTimeout(function(){ try { q.focus(); } catch(e){} }, 380);
+  }
+  var nav = document.getElementById('storeBottomNav');
+  if (!nav) return;
+  nav.querySelectorAll('[data-bn]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var a = b.getAttribute('data-bn');
+      if (a === 'categorias') abrirCategorias();
+      else if (a === 'buscar') buscar();
+      else if (a === 'arriba') window.scrollTo({top:0, behavior:'smooth'});
+    });
+  });
+  /* Color de la barra del navegador acorde al tema */
+  function sincronizarThemeColor(){
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content',
+      document.documentElement.getAttribute('data-theme') === 'dark' ? '#16161f' : '#6f53d9');
+  }
+  var orig = window.toggleStoreTheme;
+  if (typeof orig === 'function'){
+    window.toggleStoreTheme = function(){ orig(); sincronizarThemeColor(); };
+  }
+  sincronizarThemeColor();
+})();
+</script>

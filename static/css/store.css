@@ -264,3 +264,41 @@
   @media (max-width:600px){ .grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
 @media (max-width:480px){ .ml-nav-inner{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;} .ml-nav-inner::-webkit-scrollbar{display:none;} .ml-nav a,.nav-m-btn{padding:9px 8px; font-size:11px;} .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));} .trend-grid,.feat-grid{grid-template-columns:1fr;} .foot-mid{grid-template-columns:1fr;} .hero-inner{padding:24px 20px;} .sec-head h2{font-size:20px;} .duo-card{padding:18px;} .explore{padding:20px;} .festivo-garland{display:none;} .ml-nav .count{display:none;} .ml-row{gap:8px;} .ml-brand img.logo{height:34px;} }
 @media (max-width:480px){ .ml-nav-inner{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;} .ml-nav-inner::-webkit-scrollbar{display:none;} .ml-nav a,.nav-m-btn{padding:9px 8px; font-size:11px;} .foot-mid{grid-template-columns:1fr;} .sec-head h1{font-size:24px;} .sec-head{flex-wrap:wrap;} .festivo-garland{display:none;} .ml-nav .count{display:none;} .ml-row{gap:8px;} .ml-brand img.logo{height:34px;} .kid-grid{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;} .kid-card{padding:14px 12px;} .kid-ico{width:36px;height:36px;font-size:17px;} .kid-name{font-size:13px;} .crumb{font-size:11px;} .product-card{padding:8px;} .product-card .img-zone{height:84px;} .product-card .price{font-size:15px;} .product-card .stockrow{flex-wrap:wrap; gap:4px;} .product-card .stockqty{font-size:10px;} .toolbar{padding:10px;} .cat-side{padding:12px;} }
+
+/* ===== Fluidez móvil: toque sin retardo, sin rebotes, feedback en tarjetas ===== */
+body { -webkit-tap-highlight-color:transparent; touch-action:manipulation; overscroll-behavior-y:contain; }
+.product-card, .trend-card, .cat-card, .feat-card, .kid-card { transition:border-color .12s ease, box-shadow .12s ease, transform .12s ease; }
+
+/* ===== Barra inferior estilo app (como Facebook — solo móvil) ===== */
+.store-bottom-nav { display:none; }
+@media (max-width:768px){
+  .store-bottom-nav {
+    display:flex; position:fixed; left:0; right:0; bottom:0; z-index:1300;
+    justify-content:space-around; gap:2px;
+    background:rgba(255,255,255,.94);
+    -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);
+    padding:5px 4px calc(5px + env(safe-area-inset-bottom, 0px));
+    box-shadow:0 -6px 24px -12px rgba(20,20,40,.25);
+  }
+  html[data-theme="dark"] .store-bottom-nav { background:rgba(22,22,31,.94); }
+  .bn-item {
+    flex:1 1 0; max-width:92px; min-width:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    padding:7px 2px 6px; border:0; border-radius:12px; background:transparent;
+    color:var(--ink-3); font-family:var(--font-display); font-size:10px; font-weight:700;
+    text-transform:uppercase; letter-spacing:.03em; text-decoration:none; cursor:pointer;
+    transition:color .14s ease, background .14s ease, transform .14s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .bn-item i { font-size:19px; line-height:1; }
+  .bn-item:active { transform:scale(.9); }
+  .bn-item.active { color:var(--accent); background:var(--accent-tint); }
+  /* El contenido nunca queda escondido detrás de la barra */
+  body { padding-bottom:calc(58px + env(safe-area-inset-bottom, 0px)); }
+  /* Feedback al tocar tarjetas + cabecera translúcida con desenfoque */
+  .product-card:active, .trend-card:active, .cat-card:active, .kid-card:active { transform:scale(.975); border-color:var(--accent); }
+  .ml-header { background:rgba(255,255,255,.92); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
+  html[data-theme="dark"] .ml-header { background:rgba(22,22,31,.92); }
+}
+@media (max-width:360px){ .bn-item i{font-size:17px;} .bn-item{font-size:9px;} }
