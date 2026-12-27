@@ -102,8 +102,10 @@ class MostradorCarruselTest(TestCase):
         self.assertContains(r, '.car-img { width:100%; aspect-ratio:4 / 5;')
         self.assertContains(r, '.car-img img { display:block; width:100%; height:100%;\n    object-fit:cover;')
         # Tarjetas estándar: alto fijo y la imagen se adapta al resto
-        self.assertContains(r, 'height:clamp(430px,68vh,580px)')
+        self.assertContains(r, 'height:clamp(480px,76vh,700px)')
         self.assertContains(r, 'body.carousel-mode .car-img { flex:1 1 0; min-height:0; aspect-ratio:auto; }')
+        # Sin imagen o imagen rota: placeholder estándar, tarjeta igual de grande
+        self.assertContains(r, 'normalizarSinImagen')
         # El carrito mantiene la imagen completa
         self.assertContains(r, '.avatar img { display:block; width:auto; height:auto; max-width:100%; max-height:100%;')
 

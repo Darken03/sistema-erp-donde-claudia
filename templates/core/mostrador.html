@@ -254,18 +254,21 @@
     display:block; width:100%; margin:0; animation:carouselIn .9s ease-out;
   }
   body.carousel-mode .carousel-head {
-    justify-content:center; flex-direction:column; gap:8px; margin-bottom:34px;
+    justify-content:center; flex-direction:column; gap:8px; margin-bottom:22px;
   }
   body.carousel-mode .carousel-head h3 { font-size:clamp(28px,4vw,46px); letter-spacing:-.5px; }
   body.carousel-mode .carousel-head .hint { font-size:15px; opacity:.75; }
-  body.carousel-mode .carousel-track { gap:30px; }
-  /* Tarjeta estándar en pantalla completa: alto fijo, la imagen llena el resto */
+  body.carousel-mode .carousel-track { gap:28px; }
+  /* Tarjetas GRANDES que cubren casi toda la pantalla, todas iguales */
   body.carousel-mode .car-card {
-    max-width:clamp(260px,22vw,360px); border-radius:26px;
-    height:clamp(430px,68vh,580px);
+    max-width:clamp(300px,26vw,430px); border-radius:26px;
+    height:clamp(480px,76vh,700px);
   }
   body.carousel-mode .car-img { flex:1 1 0; min-height:0; aspect-ratio:auto; }
-  body.carousel-mode .car-img .noimg { font-size:74px; }
+  body.carousel-mode .car-img .noimg {
+    font-size:clamp(64px,10vh,110px);
+    background:linear-gradient(150deg,rgba(255,255,255,.20),rgba(139,92,246,.25));
+  }
   body.carousel-mode .car-body { padding:18px 18px 24px; }
   body.carousel-mode .car-cat { font-size:12px; }
   body.carousel-mode .car-name { font-size:clamp(17px,1.6vw,22px); height:64px; }
@@ -451,7 +454,7 @@
 
   function tarjetaHtml(p, idx){
     var img = p.imagen
-      ? '<img src="' + esc(p.imagen) + '" alt="" loading="lazy" onerror="this.remove()">'
+      ? '<img src="' + esc(p.imagen) + '" alt="" loading="lazy">'
       : '<span class="noimg">🛍️</span>';
     return '<div class="car-card" style="animation-delay:' + (idx * 0.08) + 's">'
       + '<div class="car-img">' + img + '</div>'
@@ -461,6 +464,19 @@
       + '<span class="car-price">' + money(p.precio) + '</span>'
       + '<span class="car-tag">' + esc(p.etiqueta || 'Unidad') + '</span>'
       + '</div></div>';
+  }
+  /* Imagen rota o sin imagen: mismo placeholder, la tarjeta NO cambia de tamaño */
+  function normalizarSinImagen(){
+    if (!carouselTrack) return;
+    Array.prototype.forEach.call(
+      carouselTrack.querySelectorAll('.car-img img'), function(im){
+        im.addEventListener('error', function(){
+          var sp = document.createElement('span');
+          sp.className = 'noimg';
+          sp.textContent = '🛍️';
+          im.replaceWith(sp);
+        });
+      });
   }
   /* Baraja: cada producto se muestra UNA VEZ hasta agotar TODOS los
      seleccionados; solo entonces se mezcla una nueva vuelta. */
@@ -484,6 +500,7 @@
       visibles.push(baraja[barajaPos++]);
     }
     carouselTrack.innerHTML = visibles.map(tarjetaHtml).join('');
+    normalizarSinImagen();
     carouselTrack.classList.remove('slide-in');
     void carouselTrack.offsetWidth;
     carouselTrack.classList.add('slide-in');
