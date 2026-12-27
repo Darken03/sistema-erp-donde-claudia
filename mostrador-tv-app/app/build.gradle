@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.dondeclau.mostradortv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.dondeclau.mostradortv'
+        minSdk 21          // Android 5.0+: cubre casi todas las TV y boxes
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Sin dependencias: solo WebView del sistema (APK pequeño y sin actualizaciones).
+dependencies {
+}

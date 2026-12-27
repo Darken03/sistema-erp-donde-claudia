@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Mostrador Donde Clau</string>
+
+    <!-- URL del mostrador (pública, sin login). -->
+    <string name="mostrador_base_url">https://dondeclau.algomio.com/mostrador/</string>
+
+    <!-- Pantalla que sigue esta TV por defecto (1 a 5).
+         Se puede cambiar en la TV con el control remoto: botones 1-5. -->
+    <integer name="mostrador_pantalla_defecto">1</integer>
+</resources>

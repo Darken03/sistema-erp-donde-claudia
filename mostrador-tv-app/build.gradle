@@ -1,0 +1,5 @@
+// Proyecto raíz: app Android que muestra el Mostrador de Donde Clau en una TV.
+// El APK se compila en GitHub Actions (no hace falta Android Studio local).
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}
