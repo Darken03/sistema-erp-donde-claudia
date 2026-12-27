@@ -219,17 +219,19 @@
     background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
     border:1px solid rgba(255,255,255,.20); box-shadow:0 16px 36px -14px rgba(0,0,0,.7);
     backdrop-filter:blur(10px); transition:transform .3s ease, border-color .3s ease;
+    display:flex; flex-direction:column;
   }
   .car-card:hover { transform:translateY(-6px) scale(1.02); border-color:rgba(253,230,138,.75); }
-  /* La imagen ocupa TODO el ancho y alto de la tarjeta: sin fondo blanco */
-  .car-img { width:100%; aspect-ratio:4 / 5; display:block; overflow:hidden;
+  /* Tarjetas ESTÁNDAR: la imagen se adapta al ancho Y al alto de la tarjeta */
+  .car-img { width:100%; aspect-ratio:4 / 5; overflow:hidden; flex:0 0 auto;
     background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.04)); }
   .car-img img { display:block; width:100%; height:100%;
     object-fit:cover; object-position:center center; }
   .car-img .noimg { width:100%; height:100%; display:grid; place-items:center; font-size:56px; opacity:.85; }
-  .car-body { padding:14px 16px 18px; }
+  .car-body { flex:0 0 auto; padding:14px 16px 18px; }
   .car-cat { font-size:10.5px; text-transform:uppercase; letter-spacing:.09em; opacity:.6; }
-  .car-name { font-size:16px; font-weight:800; margin:5px 0 8px; min-height:40px; display:flex; align-items:center; justify-content:center; }
+  .car-name { font-size:16px; font-weight:800; margin:5px 0 8px; height:44px; overflow:hidden;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
   .car-price { display:inline-block; font-size:22px; font-weight:900; padding:4px 16px; border-radius:99px;
     background:linear-gradient(135deg,#fde68a,#fbbf24); color:#1f1f2c; font-variant-numeric:tabular-nums;
     box-shadow:0 4px 16px -4px rgba(251,191,36,.6); }
@@ -257,12 +259,16 @@
   body.carousel-mode .carousel-head h3 { font-size:clamp(28px,4vw,46px); letter-spacing:-.5px; }
   body.carousel-mode .carousel-head .hint { font-size:15px; opacity:.75; }
   body.carousel-mode .carousel-track { gap:30px; }
-  body.carousel-mode .car-card { max-width:clamp(260px,22vw,360px); border-radius:26px; }
-  body.carousel-mode .car-img { aspect-ratio:4 / 5; }
+  /* Tarjeta estándar en pantalla completa: alto fijo, la imagen llena el resto */
+  body.carousel-mode .car-card {
+    max-width:clamp(260px,22vw,360px); border-radius:26px;
+    height:clamp(430px,68vh,580px);
+  }
+  body.carousel-mode .car-img { flex:1 1 0; min-height:0; aspect-ratio:auto; }
   body.carousel-mode .car-img .noimg { font-size:74px; }
   body.carousel-mode .car-body { padding:18px 18px 24px; }
   body.carousel-mode .car-cat { font-size:12px; }
-  body.carousel-mode .car-name { font-size:clamp(17px,1.6vw,22px); min-height:56px; }
+  body.carousel-mode .car-name { font-size:clamp(17px,1.6vw,22px); height:64px; }
   body.carousel-mode .car-price { font-size:clamp(22px,2vw,30px); padding:6px 20px; }
   body.carousel-mode .car-tag { font-size:12px; }
 
@@ -426,8 +432,8 @@
     scrollEl.addEventListener('touchend', function(){ scrollPause = 10; });
   }
 
-  /* Carrusel: 4 productos a la vez, cambiando cada 5 segundos */
-  var CAR_SIZE = 4, ROTATE_MS = 5000, rotateTimer = null, carPage = 0;
+  /* Carrusel: 4 productos a la vez, cambiando cada 8 segundos */
+  var CAR_SIZE = 4, ROTATE_MS = 8000, rotateTimer = null, carPage = 0;
   var rainTimer = null;
   var FEST_EMOJIS = (document.body.dataset.festivoEmojis || '').split(',').filter(Boolean);
   if (!FEST_EMOJIS.length) FEST_EMOJIS = ['✨', '⭐', '🎁', '🎉'];

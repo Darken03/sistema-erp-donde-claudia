@@ -50,7 +50,7 @@ class MostradorCarruselTest(TestCase):
         self.assertContains(r, 'id="carouselBox"')
         self.assertContains(r, 'id="carouselTrack"')
         self.assertContains(r, 'IDLE_MS = 30000')
-        self.assertContains(r, 'CAR_SIZE = 4, ROTATE_MS = 5000')
+        self.assertContains(r, 'CAR_SIZE = 4, ROTATE_MS = 8000')
         self.assertContains(r, 'baraja = mezclar(carouselData)')
         self.assertContains(r, 'carousel-mode')
         self.assertContains(r, 'id="carRain"')
@@ -101,6 +101,9 @@ class MostradorCarruselTest(TestCase):
         # La imagen del carrusel llena todo el ancho/alto de la tarjeta (sin fondo blanco)
         self.assertContains(r, '.car-img { width:100%; aspect-ratio:4 / 5;')
         self.assertContains(r, '.car-img img { display:block; width:100%; height:100%;\n    object-fit:cover;')
+        # Tarjetas estándar: alto fijo y la imagen se adapta al resto
+        self.assertContains(r, 'height:clamp(430px,68vh,580px)')
+        self.assertContains(r, 'body.carousel-mode .car-img { flex:1 1 0; min-height:0; aspect-ratio:auto; }')
         # El carrito mantiene la imagen completa
         self.assertContains(r, '.avatar img { display:block; width:auto; height:auto; max-width:100%; max-height:100%;')
 
