@@ -71,3 +71,17 @@ class StoreBottomNavTest(TestCase):
         self.assertIn('overscroll-behavior-y:contain', CSS)
         self.assertIn('backdrop-filter:blur(14px)', CSS)
         self.assertIn('.product-card:active', CSS)
+
+    def test_css_header_sencillo_y_drawer_a_pantalla_completa(self):
+        # Header sencillo: la navegación del header se oculta en móvil
+        # (la barra inferior ya la trae) pero drawer y backdrop siguen vivos.
+        self.assertIn('.ml-nav-inner > a, .ml-nav-inner > .nav-dd, '
+                      '.ml-nav-inner > .nav-m-btn, .ml-nav-inner > .count', CSS)
+        # El desenfoque del header va en un ::before: el backdrop-filter en el
+        # propio header atraparía el drawer fijo dentro de su altura.
+        self.assertIn('.ml-header::before', CSS)
+        self.assertNotIn('.ml-header { background:transparent; -webkit-backdrop-filter', CSS)
+        # El drawer de categorías cubre toda la pantalla, sobre la barra inferior.
+        self.assertIn('.nav-m-drawer { z-index:1320;', CSS)
+        self.assertIn('.nav-m-backdrop { z-index:1310;', CSS)
+

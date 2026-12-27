@@ -296,9 +296,23 @@ body { -webkit-tap-highlight-color:transparent; touch-action:manipulation; overs
   .bn-item.active { color:var(--accent); background:var(--accent-tint); }
   /* El contenido nunca queda escondido detrás de la barra */
   body { padding-bottom:calc(58px + env(safe-area-inset-bottom, 0px)); }
-  /* Feedback al tocar tarjetas + cabecera translúcida con desenfoque */
+  /* Feedback al tocar tarjetas */
   .product-card:active, .trend-card:active, .cat-card:active, .kid-card:active { transform:scale(.975); border-color:var(--accent); }
-  .ml-header { background:rgba(255,255,255,.92); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
-  html[data-theme="dark"] .ml-header { background:rgba(22,22,31,.92); }
+  /* Cabecera translúcida: el desenfoque va en un ::before, NO en el header
+     (backdrop-filter en el propio header lo volvería contenedor de los
+     position:fixed y el drawer de categorías quedaría atrapado en su altura). */
+  .ml-header { background:transparent; }
+  .ml-header::before { content:""; position:absolute; inset:0; z-index:-1;
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    background:rgba(255,255,255,.92); }
+  html[data-theme="dark"] .ml-header::before { background:rgba(22,22,31,.92); }
+  /* Header sencillo: la navegación ya vive en la barra inferior.
+     El drawer y su backdrop (position:fixed) se conservan ocultos y listos. */
+  .ml-nav { border-top:0; }
+  .ml-nav-inner { padding:0; }
+  .ml-nav-inner > a, .ml-nav-inner > .nav-dd, .ml-nav-inner > .nav-m-btn, .ml-nav-inner > .count { display:none !important; }
+  /* El drawer de categorías ocupa TODA la pantalla y pasa por encima de la barra inferior */
+  .nav-m-backdrop { z-index:1310; }
+  .nav-m-drawer { z-index:1320; bottom:0; }
 }
 @media (max-width:360px){ .bn-item i{font-size:17px;} .bn-item{font-size:9px;} }
