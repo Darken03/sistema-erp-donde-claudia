@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">BizMaster ERP</string>
+
+    <!-- Raíz del ERP: redirige al login si no hay sesión, y de ahí a
+         todas las interfaces (POS, administración, reportes). -->
+    <string name="erp_url">https://dondeclau.algomio.com/</string>
+</resources>

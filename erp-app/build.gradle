@@ -1,0 +1,6 @@
+// Proyecto raíz: app Android que envuelve TODO el ERP de Donde Clau
+// (login + administración + punto de venta). El APK se compila en
+// GitHub Actions: no hace falta Android Studio local.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}
