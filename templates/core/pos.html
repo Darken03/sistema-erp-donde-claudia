@@ -91,8 +91,7 @@
 .cart-del:hover { color:var(--danger); background:var(--danger-soft); }
 .cart-sub { font-size:13px; font-weight:600; font-family:var(--font-mono); }
 
-/* ===== Cart payment block ===== */
-.pos-pay-block { border-top:1px solid var(--line); padding:10px 12px; background:var(--bg); overflow-y:auto; max-height:46vh; }
+/* ===== Bloque de pago (vive dentro del modal Cobrar) ===== */
 .monto-btn { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px 10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:6px; width:100%; transition:all 120ms; }
 .monto-btn:hover { border-color:var(--accent); }
 .monto-btn.active { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-tint); }
@@ -220,7 +219,6 @@
   .cart-pres { font-size:12px; padding:4px 6px; }
   .cart-pres-name { font-size:12px; }
   .cart-base { font-size:11px; }
-  .pos-pay-block { padding:10px 12px; max-height:none; }
   .monto-btn { padding:8px 10px; margin-bottom:6px; }
   .monto-btn .monto-label { font-size:12px; }
   .monto-btn .monto-valor { font-size:16px; }
@@ -270,7 +268,6 @@
   .pos-cart-head .htotal-value { font-size:14px; }
   .pos-cart-scroll { min-height:140px; padding:6px 8px; }
   .cart-row { padding:7px 8px; gap:8px; }
-  .pos-pay-block { padding:8px 10px; max-height:44vh; overflow-y:auto; }
   .monto-btn { padding:6px 8px; margin-bottom:5px; }
   .monto-btn .monto-valor { font-size:15px; }
   .numpad { gap:5px; margin-bottom:6px; }
@@ -278,7 +275,6 @@
   .numpad-target { font-size:11px; margin:2px 0 4px; }
   .pay-resumen { font-size:11px; }
   .pay-cambio { padding:6px 8px; margin:4px 0 6px; font-size:12px; }
-  .pos-pay-block .btn-pay { height:42px; font-size:14px; }
   .pos-search-row { padding:6px 12px; }
   .pos-search-input { height:36px; }
   .pos-products-scroll { padding:2px 12px 8px; }
@@ -296,7 +292,6 @@
   .pos-cart-scroll { min-height:90px; padding:4px 6px; }
   .pos-empty { padding:12px 8px; }
   .pos-empty i { font-size:24px; }
-  .pos-pay-block { padding:6px 8px; max-height:40vh; overflow-y:auto; }
   .monto-btn { padding:4px 8px; margin-bottom:4px; }
   .monto-btn .monto-valor { font-size:13px; }
   .numpad { gap:4px; margin-bottom:4px; }
@@ -304,7 +299,6 @@
   .numpad-target { display:none; }
   .pay-resumen { display:none; }
   .pay-cambio { padding:4px 8px; margin:4px 0; font-size:11px; }
-  .pos-pay-block .btn-pay { height:36px; font-size:13px; }
   .product-img { aspect-ratio:1/1; height:auto; min-height:54px; }
   .pos-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
   .pos-paybar { min-height:46px; padding:4px 10px; }
@@ -321,7 +315,6 @@
   .pos-products-scroll { overflow:visible; }
   .pos-cart-aside { order:2; width:100%; flex-basis:auto; border-right:0; border-top:1px solid var(--line); overflow:visible; }
   .pos-cart-scroll { max-height:420px; }
-  .pos-pay-block { max-height:none; }
   .pos-paybar { display:none !important; }
   .pos-mobile-pay { display:flex; align-items:center; justify-content:center; gap:12px; width:calc(100% - 16px); margin:8px; height:48px; background:var(--accent); color:#fff; border:0; border-radius:12px; font-size:15px; font-weight:600; cursor:pointer; box-shadow:0 4px 14px rgba(111,83,217,.32); }
   .pos-mobile-pay:disabled { opacity:.5; }
@@ -350,6 +343,37 @@
 #misVentasModal .modal-dialog, #misEntradasModal .modal-dialog { max-width:min(820px,calc(100% - 2rem)); }
 #deudaHistoricoModal .modal-dialog { max-width:min(900px,calc(100% - 2rem)); }
 #deudaHistoricoModal .table-responsive { max-height:56vh; overflow-y:auto; }
+
+/* ===== Modal Cobrar (carrito a la izquierda, pago a la derecha) ===== */
+#cobrarModal .modal-dialog { max-width:min(960px, calc(100% - 2rem)); }
+#cobrarModal .modal-content { overflow:hidden; }
+.cobrar-head { background:linear-gradient(135deg,#6f53d9,#8a6cf0); color:#fff; border:0; padding:12px 18px; }
+.cobrar-head .modal-title { font-size:15px; font-weight:700; display:flex; align-items:center; gap:8px; }
+.cobrar-head .btn-close { margin-left:auto; filter:brightness(0) invert(1); }
+.cobrar-body { display:flex; padding:0; min-height:0; }
+.cobrar-left { flex:1 1 55%; min-width:0; display:flex; flex-direction:column; border-right:1px solid var(--line); background:var(--surface); }
+.cobrar-ltitle { display:flex; align-items:center; gap:8px; padding:10px 16px; font-size:12px; font-weight:700; color:var(--ink-3); text-transform:uppercase; letter-spacing:.06em; border-bottom:1px solid var(--line); background:var(--bg); }
+.cobrar-items { flex:1; overflow-y:auto; padding:8px 12px; max-height:56vh; min-height:120px; }
+.cobrar-row { display:grid; grid-template-columns:38px 1fr auto; gap:10px; align-items:center; padding:7px 6px; border-radius:10px; }
+.cobrar-row:nth-child(even) { background:var(--bg); }
+.cobrar-thumb { width:38px; height:38px; border-radius:9px; display:grid; place-items:center; background:var(--soft); border:1px solid var(--line); font-family:var(--font-mono); font-weight:700; font-size:12px; color:var(--ink-3); overflow:hidden; }
+.cobrar-thumb img { width:100%; height:100%; object-fit:cover; }
+.cobrar-nm { font-size:13.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cobrar-sub { font-size:11.5px; color:var(--ink-3); font-family:var(--font-mono); }
+.cobrar-mono { font-family:var(--font-mono); }
+.cobrar-st { font-size:13.5px; font-weight:700; font-family:var(--font-mono); text-align:right; }
+.cobrar-total { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-top:1px solid var(--line); background:var(--bg); }
+.cobrar-total .tll { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-3); }
+.cobrar-total .tvl { font-size:22px; font-weight:800; font-family:var(--font-mono); color:var(--accent); }
+.cobrar-right { flex:0 0 340px; padding:14px 16px 16px; background:var(--bg); overflow-y:auto; max-height:72vh; }
+.cobrar-right .monto-btn { margin-bottom:6px; }
+.cobrar-empty { padding:28px 16px; text-align:center; color:var(--ink-3); font-size:13px; }
+@media (max-width:768px) {
+  .cobrar-body { flex-direction:column; }
+  .cobrar-left { border-right:0; border-bottom:1px solid var(--line); }
+  .cobrar-items { max-height:30vh; }
+  .cobrar-right { flex-basis:auto; max-height:none; border-top:0; }
+}
 
 /* ===== Modal Detalle de Venta ===== */
 .det-head { background:linear-gradient(135deg,#0ea5e9,#0284c7); color:#fff; border:0; padding:14px 18px; display:flex; align-items:center; gap:12px; }
@@ -477,7 +501,9 @@ html[data-theme="dark"] .product-img { background:#fff; }
 html[data-theme="dark"] .cart-thumb { color:rgba(241,241,246,.6); }
 html[data-theme="dark"] .product-img .initials { color:rgba(241,241,246,.55); }
 html[data-theme="dark"] .product-add { background:rgba(111,83,217,.25); }
-html[data-theme="dark"] .pos-pay-block { background:var(--bg); }
+html[data-theme="dark"] .cobrar-right { background:#1e1e2a; }
+html[data-theme="dark"] .cobrar-left { background:#1e1e2a; }
+html[data-theme="dark"] .cobrar-row:nth-child(even) { background:#23232f; }
 html[data-theme="dark"] .qty-stepper { background:#23232f; }
 html[data-theme="dark"] .qty-stepper input { color:var(--ink); }
 html[data-theme="dark"] .cat-drawer { background:#1e1e2a; color:var(--ink); }
@@ -541,31 +567,7 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
         </div>
       </div>
       <div class="pos-cart-scroll" id="cartItems"></div>
-      <div class="pos-pay-block">
-        <button class="monto-btn active" id="btnEfectivo" onclick="setTarget('efectivo')">
-          <span class="monto-label"><i class="bi bi-cash-stack me-1"></i>Efectivo</span>
-          <span class="monto-valor" id="montoEfectivoDisplay" tabindex="0">{{ TIENDA.simbolo|default:"$" }}0</span>
-        </button>
-        <button class="monto-btn" id="btnTransferencia" onclick="setTarget('transferencia')">
-          <span class="monto-label"><i class="bi bi-bank me-1"></i>Transferencia</span>
-          <span class="monto-valor" id="montoTransferenciaDisplay" tabindex="0">{{ TIENDA.simbolo|default:"$" }}0</span>
-        </button>
-        <div class="numpad-target" id="numpadTarget">Editando: <strong>Efectivo</strong></div>
-        <div class="numpad">
-          <button type="button" onclick="numpadInput('1')">1</button><button type="button" onclick="numpadInput('2')">2</button><button type="button" onclick="numpadInput('3')">3</button>
-          <button type="button" onclick="numpadInput('4')">4</button><button type="button" onclick="numpadInput('5')">5</button><button type="button" onclick="numpadInput('6')">6</button>
-          <button type="button" onclick="numpadInput('7')">7</button><button type="button" onclick="numpadInput('8')">8</button><button type="button" onclick="numpadInput('9')">9</button>
-          <button type="button" class="action" onclick="numpadClear()">C</button><button type="button" onclick="numpadInput('0')">0</button><button type="button" class="action" onclick="numpadBackspace()"><i class="bi bi-backspace"></i></button>
-        </div>
-        <div class="pay-resumen">
-          <div class="rowline"><span>Efectivo</span><span class="mono" id="resEfectivo">{{ TIENDA.simbolo|default:"$" }}0</span></div>
-          <div class="rowline"><span>Transferencia</span><span class="mono" id="resTransferencia">{{ TIENDA.simbolo|default:"$" }}0</span></div>
-          <div class="rowline"><span>Total pagado</span><span class="mono" id="resTotalPagado">{{ TIENDA.simbolo|default:"$" }}0</span></div>
-        </div>
-        <div class="pay-cambio"><span>Cambio</span><span id="resCambio" class="sobr">{{ TIENDA.simbolo|default:"$" }}0</span></div>
-        <button class="btn-pay d-none d-md-inline-flex" onclick="procesarVenta()" id="btnPagar" disabled><i class="bi bi-check-circle"></i><span>Cobrar</span></button>
-        <button class="pos-mobile-pay d-md-none" onclick="procesarVenta()" id="btnPagarM" disabled><i class="bi bi-check-circle"></i><span>Cobrar</span><span class="amt" id="totalDisplayM">{{ TIENDA.simbolo|default:"$" }}0</span></button>
-      </div>
+      <button class="pos-mobile-pay" onclick="abrirCobro()" id="btnPagarM" disabled><i class="bi bi-check-circle"></i><span>Cobrar</span><span class="amt" id="totalDisplayM">{{ TIENDA.simbolo|default:"$" }}0</span></button>
     </aside>
 
     <!-- Productos -->
@@ -588,14 +590,7 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
       <div class="pos-search-row">
         <div class="pos-search-wrap">
           <i class="bi bi-search"></i>
-          <input type="text" id="searchInput" class="pos-search-input" placeholder="Buscar producto por nombre o código..." autocomplete="off">
-        </div>
-      </div>
-      <div class="pos-scan-row" style="padding:0 14px 10px;">
-        <div class="input-group input-group-sm">
-          <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
-          <input type="text" id="scannerInput" class="form-control" placeholder="Escanee código de barras (pistola)…" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <button type="button" class="btn btn-outline-primary" id="scannerBtn" onclick="procesarEscaneo()"><i class="bi bi-plus-lg"></i> Agregar</button>
+          <input type="text" id="searchInput" class="pos-search-input" placeholder="Buscar por nombre o SKU · escanee un código de barras y se añade al carrito" autocomplete="off" autocapitalize="off" spellcheck="false">
         </div>
       </div>
       <div class="pos-products-scroll">
@@ -625,7 +620,7 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
     <button class="pos-action" data-bs-toggle="modal" data-bs-target="#misVentasModal"><i class="bi bi-receipt"></i><span class="txt">Mis ventas</span></button>
     <button class="pos-action" data-bs-toggle="modal" data-bs-target="#misEntradasModal"><i class="bi bi-box-arrow-in-down"></i><span class="txt">Entradas</span></button>
     <div class="pos-paybar-total"><span class="tl">Total a pagar</span><span class="tv" id="totalDisplayBar">{{ TIENDA.simbolo|default:"$" }}0</span></div>
-    <button class="btn-pay" onclick="procesarVenta()" id="btnPagarBar" disabled style="width:auto;"><i class="bi bi-check-circle"></i><span>Cobrar</span></button>
+    <button class="btn-pay" onclick="abrirCobro()" id="btnPagarBar" disabled style="width:auto;"><i class="bi bi-check-circle"></i><span>Cobrar</span></button>
   </div>
 
   <!-- ===== Mobile tab bar ===== -->
@@ -671,6 +666,50 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
   <div class="modal-body text-center" id="ticketBody"></div>
   <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Aceptar</button><button type="button" class="btn btn-primary" id="btnImprimir" style="background:var(--accent);border-color:var(--accent);">Imprimir</button></div>
 </div></div></div>
+
+<!-- Modal Cobrar: productos a la izquierda, teclado y montos a la derecha -->
+<div class="modal fade" id="cobrarModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header cobrar-head">
+        <h5 class="modal-title"><i class="bi bi-cash-coin"></i> Cobrar venta</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body cobrar-body">
+        <div class="cobrar-left">
+          <div class="cobrar-ltitle"><i class="bi bi-cart3"></i>Productos · <span id="cobroCount">0</span></div>
+          <div class="cobrar-items" id="cobroItems"></div>
+          <div class="cobrar-total"><span class="tll">Total a pagar</span><span class="tvl" id="cobroTotal">{{ TIENDA.simbolo|default:"$" }}0</span></div>
+        </div>
+        <div class="cobrar-right">
+          <button class="monto-btn active" id="btnEfectivo" onclick="setTarget('efectivo')">
+            <span class="monto-label"><i class="bi bi-cash-stack me-1"></i>Efectivo</span>
+            <span class="monto-valor" id="montoEfectivoDisplay" tabindex="0">{{ TIENDA.simbolo|default:"$" }}0</span>
+          </button>
+          <button class="monto-btn" id="btnTransferencia" onclick="setTarget('transferencia')">
+            <span class="monto-label"><i class="bi bi-bank me-1"></i>Transferencia</span>
+            <span class="monto-valor" id="montoTransferenciaDisplay" tabindex="0">{{ TIENDA.simbolo|default:"$" }}0</span>
+          </button>
+          <button type="button" class="btn-ghost-sm" onclick="montoExacto()"><i class="bi bi-magic me-1"></i>Exacto (llena el monto total)</button>
+          <div class="numpad-target" id="numpadTarget">Editando: <strong>Efectivo</strong></div>
+          <div class="numpad">
+            <button type="button" onclick="numpadInput('1')">1</button><button type="button" onclick="numpadInput('2')">2</button><button type="button" onclick="numpadInput('3')">3</button>
+            <button type="button" onclick="numpadInput('4')">4</button><button type="button" onclick="numpadInput('5')">5</button><button type="button" onclick="numpadInput('6')">6</button>
+            <button type="button" onclick="numpadInput('7')">7</button><button type="button" onclick="numpadInput('8')">8</button><button type="button" onclick="numpadInput('9')">9</button>
+            <button type="button" class="action" onclick="numpadClear()">C</button><button type="button" onclick="numpadInput('0')">0</button><button type="button" class="action" onclick="numpadBackspace()"><i class="bi bi-backspace"></i></button>
+          </div>
+          <div class="pay-resumen">
+            <div class="rowline"><span>Efectivo</span><span class="mono" id="resEfectivo">{{ TIENDA.simbolo|default:"$" }}0</span></div>
+            <div class="rowline"><span>Transferencia</span><span class="mono" id="resTransferencia">{{ TIENDA.simbolo|default:"$" }}0</span></div>
+            <div class="rowline"><span>Total pagado</span><span class="mono" id="resTotalPagado">{{ TIENDA.simbolo|default:"$" }}0</span></div>
+          </div>
+          <div class="pay-cambio"><span>Cambio</span><span id="resCambio" class="sobr">{{ TIENDA.simbolo|default:"$" }}0</span></div>
+          <button class="btn-pay" onclick="procesarVenta()" id="btnConfirmarCobro" disabled><i class="bi bi-check-circle"></i><span>Confirmar cobro</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Modal Mis Ventas -->
 <div class="modal fade" id="misVentasModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
@@ -1053,15 +1092,17 @@ function setTarget(c){ campoActivo = c;
   if (bT) bT.className = 'monto-btn' + (c==='transferencia'?' active':'');
   if (nt) nt.innerHTML = 'Editando: <strong>' + (c==='efectivo'?'Efectivo':'Transferencia') + '</strong>';
 }
-/* ---------- escáner de código de barras (pistola = teclado + Enter) ---------- */
+/* ---------- escáner de código de barras (pistola = teclado + Enter) ----------
+   UNA sola barra: si el texto es un código de barras exacto, se añade directo
+   al carrito; si no lo es, se trata como búsqueda por nombre o SKU. */
 const URL_SCAN = '{% url "core:pos_buscar_codigo" %}';
+let scanBusy = false;
 function procesarEscaneo(){
-  const el = $('scannerInput');
-  if (!el) return;
+  const el = $('searchInput');
+  if (!el || scanBusy) return;
   const code = (el.value || '').trim();
-  if (!code){ toast('Escanee un código de barras', 'warning'); el.focus(); return; }
-  el.value = '';
-  el.focus();
+  if (!code){ toast('Escriba un nombre, un SKU o escanee un código de barras', 'warning'); el.focus(); return; }
+  scanBusy = true;
   fetch(URL_SCAN, {
     method:'POST',
     headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF_TOKEN},
@@ -1069,14 +1110,23 @@ function procesarEscaneo(){
   })
   .then(r => r.json().then(j => ({ok:r.ok, j})))
   .then(({ok, j}) => {
-    if (!ok || !j.producto){ toast(j.error || 'Producto no encontrado', 'error'); return; }
-    // Cachea el producto devuelto para que addToCart funcione igual que con el catálogo.
+    if (!ok || !j.producto){
+      const msg = (j && j.error) || '';
+      if (/sin stock/i.test(msg)){ toast(msg, 'warning'); return; }
+      // No es un código exacto: buscar por nombre o SKU como siempre.
+      buscarProductos();
+      return;
+    }
+    // Código exacto: al carrito sin filtrar.
     const p = j.producto;
     POS_CATALOG[p.id] = p;
     addToCart(p.id);
     toast(p.nombre + ' agregado al carrito', 'success');
+    el.value = '';
+    buscarProductos();
   })
-  .catch(()=>toast('Error al consultar el código', 'error'));
+  .catch(()=>toast('Error al consultar el código', 'error'))
+  .finally(()=>{ scanBusy = false; });
 }
 
 function addToCart(id, presId){
@@ -1158,7 +1208,7 @@ function renderCart(){
   const totalItems = cart.reduce((s,i)=>s+i.cantidad,0);
   setTxt('mobileCartCount', totalItems);
   setTxt('cartCountM', totalItems);
-  const btns = [$('btnPagar'), $('btnPagarM'), $('btnPagarBar')];
+  const btns = [$('btnPagarM'), $('btnPagarBar')];
   if (!cart.length){
     box.innerHTML = EMPTY_CART_HTML;
     setTxt('cartCount', '0 productos');
@@ -1197,6 +1247,53 @@ function renderCart(){
 }
 
 /* ---------- montos / numpad ---------- */
+/* ---------- modal de cobro: productos a la izq., teclado a la der. ---------- */
+function cobroModalVisible(){
+  const m = $('cobrarModal');
+  return !!(m && m.classList.contains('show'));
+}
+function renderCobroCart(){
+  const box = $('cobroItems'); if (!box) return;
+  if (!cart.length){
+    box.innerHTML = '<div class="cobrar-empty"><i class="bi bi-cart-x"></i> Carrito vacío</div>';
+    setTxt('cobroCount','0'); setTxt('cobroTotal', money(0)); return;
+  }
+  let html = '', total = 0;
+  cart.forEach(item => {
+    const st = item.precio * item.cantidad; total += st;
+    const thumb = item.imagen ? '<img src="'+esc(item.imagen)+'" alt="">' : esc(initials(item.nombre));
+    html += '<div class="cobrar-row"><div class="cobrar-thumb">'+thumb+'</div>'
+      + '<div style="min-width:0;"><div class="cobrar-nm">'+esc(item.nombre)+'</div>'
+      + '<div class="cobrar-sub">'+posFmtQty(item.cantidad)+' × '+money(item.precio)+(item.presentacion_nombre ? ' · '+esc(item.presentacion_nombre) : '')+'</div></div>'
+      + '<div class="cobrar-st">'+money(st)+'</div></div>';
+  });
+  box.innerHTML = html;
+  const n = cart.reduce((s,i)=>s+i.cantidad,0);
+  setTxt('cobroCount', n + ' producto' + (n!==1?'s':''));
+  setTxt('cobroTotal', money(total));
+}
+function montoExacto(){
+  const v = String(Math.max(0, Math.round(currentTotal)));
+  if (campoActivo === 'efectivo') montoEfectivoStr = v;
+  else montoTransferenciaStr = v;
+  updateMontoDisplay();
+}
+function abrirCobro(){
+  if (!cart.length){ toast('El carrito está vacío', 'warning'); return; }
+  renderCobroCart(); setTarget('efectivo'); updateMontoDisplay();
+  new bootstrap.Modal($('cobrarModal')).show();
+}
+function cerrarCobro(){
+  try {
+    const m = $('cobrarModal'); if (!m) return;
+    const inst = bootstrap.Modal.getInstance(m);
+    if (inst) inst.hide();
+  } catch(e){}
+}
+$('cobrarModal').addEventListener('shown.bs.modal', function(){
+  try { const ef = $('montoEfectivoDisplay'); if (ef) ef.focus(); } catch(e){}
+});
+
 function numpadInput(v){
   if (campoActivo==='efectivo') montoEfectivoStr = montoEfectivoStr==='0' ? v : (montoEfectivoStr.length<8 ? montoEfectivoStr+v : montoEfectivoStr);
   else montoTransferenciaStr = montoTransferenciaStr==='0' ? v : (montoTransferenciaStr.length<8 ? montoTransferenciaStr+v : montoTransferenciaStr);
@@ -1229,7 +1326,10 @@ function calcularResumen(){
   if (falt > 0){ setTxt('resCambio', '-'+money(falt)); if (el) el.className = 'falt'; }
   else { setTxt('resCambio', money(cambio)); if (el) el.className = 'sobr'; }
   const ok = currentTotal > 0 && falt <= 0;
-  [$('btnPagar'),$('btnPagarM'),$('btnPagarBar')].forEach(b=>{ if(b) b.disabled = !ok; });
+  /* Cobrar (abre modal): habilitado mientras haya carrito.
+     Confirmar (dentro del modal): exige monto suficiente. */
+  [$('btnPagarM'),$('btnPagarBar')].forEach(b=>{ if(b) b.disabled = !(currentTotal > 0); });
+  const bc = $('btnConfirmarCobro'); if (bc) bc.disabled = !ok;
 }
 function limpiarCarrito(){
   if (cart.length && !confirm('¿Seguro que deseas cancelar la venta?')) return;
@@ -1276,7 +1376,7 @@ async function procesarVenta(){
   } finally { setPayLoading(false); }
 }
 function setPayLoading(on){
-  [$('btnPagar'),$('btnPagarM'),$('btnPagarBar')].forEach(b=>{
+  [$('btnConfirmarCobro'),$('btnPagarBar'),$('btnPagarM')].forEach(b=>{
     if(!b) return;
     if (on){ b.dataset.html = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Procesando...'; }
     else if (b.dataset.html){ b.innerHTML = b.dataset.html; delete b.dataset.html; calcularResumen(); }
@@ -1304,7 +1404,7 @@ function enqueueOffline(payload){
 function resetAfterSale(){
   cart = []; montoEfectivoStr='0'; montoTransferenciaStr='0';
   setTxt('montoEfectivoDisplay',SIMBOLO + '0'); setTxt('montoTransferenciaDisplay',SIMBOLO + '0');
-  setTarget('efectivo'); saveCart(); renderCart(); updateMontoDisplay();
+  setTarget('efectivo'); cerrarCobro(); saveCart(); renderCart(); updateMontoDisplay();
 }
 function showTicket(o){
   let dp = '';
@@ -1354,12 +1454,20 @@ $('btnSync').addEventListener('click', ()=>syncOfflineQueue(true));
 /* ---------- búsqueda / categorías (solo desplegable) ---------- */
 let searchTimeout;
 $('searchInput').addEventListener('input', ()=>{ clearTimeout(searchTimeout); searchTimeout = setTimeout(buscarProductos, 300); });
-if ($('scannerInput')){
-  // La pistola envía los dígitos y un Enter: disparamos al presionar Enter.
-  $('scannerInput').addEventListener('keydown', e=>{ if (e.key === 'Enter'){ e.preventDefault(); procesarEscaneo(); } });
-  // El escáner enfoca este campo; mantenerlo enfocado tras cada lectura.
-  $('scannerInput').addEventListener('blur', ()=>{ setTimeout(()=>{ if ($('scannerInput')) $('scannerInput').focus(); }, 50); });
-}
+/* Enter en la barra única: código exacto → carrito; si no → filtro. */
+$('searchInput').addEventListener('keydown', e=>{ if (e.key === 'Enter'){ e.preventDefault(); procesarEscaneo(); } });
+/* La pistola escribe en esta barra: recuperar el foco tras cada lectura,
+   salvo que el usuario esté en otro campo/botón o cobrando en el modal. */
+$('searchInput').addEventListener('blur', ()=>{
+  setTimeout(()=>{
+    try {
+      if (cobroModalVisible()) return;
+      const ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(ae.tagName)) return;
+      const s = $('searchInput'); if (s) s.focus();
+    } catch(e){}
+  }, 60);
+});
 function getCategoriaSeleccionada(){
   const act = document.querySelector('#catList .cat-item.active');
   return act ? (act.dataset.categoria || '') : '';
@@ -2244,7 +2352,11 @@ document.addEventListener('keydown', function(e){
     if (e.key >= '0' && e.key <= '9'){ campoActivo = (document.activeElement===ef)?'efectivo':'transferencia'; setTarget(campoActivo); numpadInput(e.key); e.preventDefault(); }
     else if (e.key === 'Backspace'){ numpadBackspace(); e.preventDefault(); }
     else if (e.key === 'Tab'){ e.preventDefault(); setTarget(campoActivo==='efectivo'?'transferencia':'efectivo'); (campoActivo==='efectivo'?ef:tf).focus(); }
-  } else if (e.key === 'Enter' && cart.length && !e.target.matches('input, textarea, select')){ e.preventDefault(); procesarVenta(); }
+  } else if (e.key === 'Enter' && cart.length && !e.target.matches('input, textarea, select')){
+    e.preventDefault();
+    if (cobroModalVisible()) procesarVenta();
+    else abrirCobro();
+  }
 });
 
 /* ---------- tema claro/oscuro (misma llave global bizm_theme) ---------- */

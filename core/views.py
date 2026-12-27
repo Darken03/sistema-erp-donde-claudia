@@ -2084,8 +2084,10 @@ def pos_buscar_productos(request):
         productos = productos.filter(categoria_id__in=_subarbol_categoria_ids(categoria_id))
     if query:
         q_norm = _norm_sin_tildes(query)
-        # El código no lleva tildes: filtro directo en BD.
-        ids_codigo = list(productos.filter(codigo__icontains=query).values_list('id', flat=True))
+        # El código no lleva tildes: filtro directo en BD (SKU y código de barras).
+        ids_codigo = list(productos.filter(
+            Q(codigo__icontains=query) | Q(codigo_barras__icontains=query)
+        ).values_list('id', flat=True))
         # El nombre se compara en Python insensible a tildes:
         # 'cafe' encuentra 'Café', 'jamon' encuentra 'Jamón', etc.
         ids_nombre = []
