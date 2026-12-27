@@ -8166,3 +8166,104 @@ def fondo_proveedor(request):
         'ver_historico': request.GET.get('ver') == 'historico',
         'hoy': timezone.localdate(),
     })
+
+
+# ============================================================
+# TRANSFERENCIAS DECLARADAS EN TURNOS CERRADOS
+# ============================================================
+@requiere_admin
+def transferencias_lista(request):
+    """Declaraciones de transferencia de todos los turnos ya cerrados.
+
+    Filtros por día, mes, año o rango de días (en hora local), además de
+    empleado y punto de venta.
+    """
+    hoy = timezone.localdate()
+    periodo = request.GET.get('periodo') or 'mes'
+    if periodo not in ('todos', 'dia', 'mes', 'ano', 'rango'):
+        periodo = 'mes'
+
+    def _parse(raw, defecto):
+        try:
+            return date.fromisoformat(raw)
+        except (TypeError, ValueError):
+            return defecto
+
+    fecha = _parse(request.GET.get('fecha'), hoy)
+    desde = _parse(request.GET.get('desde'), hoy - timedelta(days=6))
+    hasta = _parse(request.GET.get('hasta'), hoy)
+    if desde > hasta:
+        desde, hasta = hasta, desde
+
+    pos_actual, puntos_venta = _resolver_pos_filtro(request)
+    empleado_filtro = request.GET.get('empleado', '')
+
+    qs = ArqueoTurno.objects.filter(
+        turno__abierto=False, turno__fecha_cierre__isnull=False
+    ).select_related(
+        'turno', 'turno__empleado__user', 'turno__punto_venta',
+        'declarado_por', 'confirmado_por',
+    ).order_by('-turno__fecha_cierre')
+
+    MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+                'julio', 'agosto', 'septiembre', 'octubre', 'noviembre',
+                'diciembre']
+    if periodo == 'dia':
+        titulo = f'Transferencias del día {fecha.strftime("%d/%m/%Y")}'
+        ini, fin = rango_fecha_local(fecha)
+    elif periodo == 'mes':
+        titulo = f'Transferencias de {MESES_ES[fecha.month - 1]} de {fecha.year}'
+        ini, fin = rango_mes_local(fecha)
+    elif periodo == 'ano':
+        titulo = f'Transferencias del año {fecha.year}'
+        ini, fin = rango_ano_local(fecha)
+    elif periodo == 'rango':
+        titulo = (f'Transferencias del {desde.strftime("%d/%m/%Y")} '
+                  f'al {hasta.strftime("%d/%m/%Y")}')
+        ini = timezone.make_aware(datetime.combine(desde, datetime.min.time()))
+        fin = timezone.make_aware(datetime.combine(hasta, datetime.max.time()))
+    else:
+        titulo = 'Transferencias de todos los turnos cerrados'
+        ini = fin = None
+
+    if ini is not None:
+        qs = qs.filter(turno__fecha_cierre__gte=ini, turno__fecha_cierre__lte=fin)
+    if empleado_filtro:
+        qs = qs.filter(turno__empleado__user__username=empleado_filtro)
+    if pos_actual is not None:
+        qs = qs.filter(turno__punto_venta=pos_actual)
+
+    declaraciones = list(qs)
+    total_declarado = sum((a.contado_transferencia or Decimal('0') for a in declaraciones), Decimal('0'))
+    total_esperado = sum((a.esperado_transferencia or Decimal('0') for a in declaraciones), Decimal('0'))
+    resumen = {
+        'turnos': len(declaraciones),
+        'declarado': total_declarado,
+        'esperado': total_esperado,
+        'diferencia': total_declarado - total_esperado,
+        'con_diferencia': sum(1 for a in declaraciones if a.diferencia_transferencia),
+    }
+
+    paginator = Paginator(declaraciones, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    params = request.GET.copy()
+    params.pop('page', None)
+    empleados = Empleado.objects.filter(activo=True).select_related('user')
+    if pos_actual is not None:
+        empleados = empleados.filter(turnos__punto_venta=pos_actual).distinct()
+    return render(request, 'core/transferencias_lista.html', {
+        'declaraciones': page_obj,
+        'page_obj': page_obj,
+        'qs': params.urlencode(),
+        'periodo': periodo,
+        'fecha': fecha.strftime('%Y-%m-%d'),
+        'desde': desde.strftime('%Y-%m-%d'),
+        'hasta': hasta.strftime('%Y-%m-%d'),
+        'empleado_filtro': empleado_filtro,
+        'empleados': empleados,
+        'titulo': titulo,
+        'resumen': resumen,
+        'es_multi_pos': modo_actual() == 'multi_pos',
+        'puntos_venta': puntos_venta,
+        'pos_actual': pos_actual,
+    })

@@ -62,6 +62,8 @@ urlpatterns = [
     path('ipb/', views.ipb, name='ipb'),
     path('ipb/imprimir/', views.ipb_impresion, name='ipb_impresion'),
     path('ipb/imprimir/<str:fecha>/', views.ipb_impresion, name='ipb_impresion_fecha'),
+    # Declaraciones de transferencia de turnos cerrados
+    path('transferencias/', views.transferencias_lista, name='transferencias_lista'),
     # Ganancias diarias y bono por cajera
     path('ganancias/', views.ganancias_lista, name='ganancias_lista'),
     path('ganancias/actualizar/', views.ganancias_actualizar, name='ganancias_actualizar'),

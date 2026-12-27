@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+
+{% block title %}Transferencias - BizMaster{% endblock %}
+{% block topbar_text %}Transferencias{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  var sel = document.getElementById('periodoSel');
+  function toggle(){
+    var v = sel ? sel.value : 'mes';
+    document.querySelectorAll('.f-fecha').forEach(function(el){ el.style.display = (v === 'dia' || v === 'mes' || v === 'ano') ? '' : 'none'; });
+    document.querySelectorAll('.f-rango').forEach(function(el){ el.style.display = (v === 'rango') ? '' : 'none'; });
+  }
+  if (sel){ sel.addEventListener('change', toggle); toggle(); }
+})();
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h2 class="mb-0"><i class="bi bi-bank me-2"></i>Transferencias declaradas</h2>
+    <a href="{% url 'core:arqueos_admin' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-calculator me-1"></i> Arqueos
+    </a>
+</div>
+
+<h5 class="mb-3">{{ titulo }}</h5>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-3">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label">Periodo</label>
+                <select name="periodo" id="periodoSel" class="form-select">
+                    <option value="todos" {% if periodo == 'todos' %}selected{% endif %}>Todos</option>
+                    <option value="dia" {% if periodo == 'dia' %}selected{% endif %}>Por día</option>
+                    <option value="mes" {% if periodo == 'mes' %}selected{% endif %}>Por mes</option>
+                    <option value="ano" {% if periodo == 'ano' %}selected{% endif %}>Por año</option>
+                    <option value="rango" {% if periodo == 'rango' %}selected{% endif %}>Por rango de días</option>
+                </select>
+            </div>
+            <div class="col-md-2 f-fecha">
+                <label class="form-label">Fecha</label>
+                <input type="date" name="fecha" class="form-control" value="{{ fecha }}">
+            </div>
+            <div class="col-md-2 f-rango">
+                <label class="form-label">Desde</label>
+                <input type="date" name="desde" class="form-control" value="{{ desde }}">
+            </div>
+            <div class="col-md-2 f-rango">
+                <label class="form-label">Hasta</label>
+                <input type="date" name="hasta" class="form-control" value="{{ hasta }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Cajera</label>
+                <select name="empleado" class="form-select">
+                    <option value="">Todas</option>
+                    {% for emp in empleados %}
+                    <option value="{{ emp.user.username }}" {% if empleado_filtro == emp.user.username %}selected{% endif %}>{{ emp.user.get_full_name|default:emp.user.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if es_multi_pos %}
+            <div class="col-md-2">
+                <label class="form-label">Punto de venta</label>
+                <select name="pos" class="form-select">
+                    <option value="">Todos</option>
+                    {% for p in puntos_venta %}
+                    <option value="{{ p.pk }}" {% if pos_actual and pos_actual.pk == p.pk %}selected{% endif %}>{{ p.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="col-md-{% if es_multi_pos %}2{% else %}3{% endif %}">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel me-1"></i> Filtrar
+                </button>
+            </div>
+        </form>
+        <div class="text-muted small mt-2">
+            <i class="bi bi-info-circle me-1"></i>
+            Se listan las declaraciones de transferencia de los <strong>turnos ya cerrados</strong>, por fecha local de cierre.
+            «Por mes» y «Por año» usan cualquier fecha dentro del mes/año elegido.
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Turnos declarados</h6>
+        <h3 class="mb-0">{{ resumen.turnos }}</h3>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Transferencia declarada</h6>
+        <h3 class="mb-0 mono text-primary">${{ resumen.declarado|floatformat:2 }}</h3>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Esperado por el sistema</h6>
+        <h3 class="mb-0 mono">${{ resumen.esperado|floatformat:2 }}</h3>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+        <h6 class="text-muted mb-1">Diferencia total</h6>
+        <h3 class="mb-0 mono {% if resumen.diferencia == 0 %}text-success{% else %}text-danger{% endif %}">${{ resumen.diferencia|floatformat:2 }}</h3>
+        <small class="text-muted">Declaraciones con diferencia: {{ resumen.con_diferencia }}</small>
+    </div></div></div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Turno</th>
+                    <th>Cierre</th>
+                    <th>Cajera</th>
+                    {% if es_multi_pos %}<th>POS</th>{% endif %}
+                    <th class="text-end">Esperado</th>
+                    <th class="text-end">Declarado</th>
+                    <th class="text-end">Diferencia</th>
+                    <th>Estado</th>
+                    <th>Decisión</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for a in declaraciones %}
+                <tr>
+                    <td>#{{ a.turno.pk }}</td>
+                    <td class="text-muted small">{{ a.turno.fecha_cierre|date:"d/m/Y H:i" }}</td>
+                    <td><strong>{{ a.turno.empleado_display }}</strong></td>
+                    {% if es_multi_pos %}<td>{{ a.turno.punto_venta|default:"-" }}</td>{% endif %}
+                    <td class="text-end mono">${{ a.esperado_transferencia|floatformat:2 }}</td>
+                    <td class="text-end mono fw-bold">${{ a.contado_transferencia|floatformat:2 }}</td>
+                    <td class="text-end mono fw-bold {% if a.diferencia_transferencia > 0 %}text-warning{% elif a.diferencia_transferencia < 0 %}text-danger{% else %}text-success{% endif %}">
+                        {% if a.diferencia_transferencia > 0 %}+{% endif %}${{ a.diferencia_transferencia|floatformat:2 }}
+                    </td>
+                    <td>{{ a.get_estado_display }}</td>
+                    <td>{{ a.get_decision_display|default:"-" }}</td>
+                    <td>
+                        <a href="{% url 'core:revisar_turno' a.turno.pk %}" class="btn btn-sm btn-outline-primary">Ver</a>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="{% if es_multi_pos %}10{% else %}9{% endif %}" class="text-center text-muted py-4">Sin declaraciones de transferencia en este periodo.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <small class="text-muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} turnos</small>
+    <div class="d-flex gap-2">
+        {% if page_obj.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{{ qs }}&page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+        {% if page_obj.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{{ qs }}&page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}
+    </div>
+</nav>
+{% endif %}
+{% endblock %}
