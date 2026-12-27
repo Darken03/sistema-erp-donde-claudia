@@ -235,6 +235,38 @@ class Categoria(models.Model):
             actual = actual.padre
 
 
+class CategoriaTienda(models.Model):
+    """Categoría de la VITRINA pública (/store), independiente del ERP.
+
+    Agrupa categorías del ERP: en la tienda se muestra con este nombre.
+    Ej.: la categoría ERP «Botellas Rafa» puede salir en la tienda dentro
+    de una categoría «Botellas». Los productos de las categorías mapeadas
+    (incluidas sus hijas) aparecen juntos en su página /store/coleccion/.
+
+    Mientras exista al menos una activa, la navegación de la tienda usa
+    SOLO estas categorías; si no hay ninguna, la tienda vuelve al árbol
+    clásico de categorías del ERP.
+    """
+    nombre = models.CharField(max_length=100)
+    icono = models.CharField(max_length=30, blank=True, default='')
+    descripcion = models.CharField(max_length=255, blank=True, default='')
+    categorias = models.ManyToManyField(
+        Categoria, related_name='categorias_tienda', blank=True,
+        verbose_name='Categorías del ERP incluidas')
+    orden = models.PositiveSmallIntegerField(default=0)
+    activa = models.BooleanField(default=True)
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_actualizacion = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Categoría de tienda'
+        verbose_name_plural = 'Categorías de tienda'
+        ordering = ['orden', 'nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
 class Producto(models.Model):
     UNIDADES_MEDIDA = [
         ('kg', 'Kilogramos (Kg)'),

@@ -109,7 +109,7 @@ function toggleStoreTheme(){
   </div>
   <div class="foot-mid">
     <div><h3>Sobre Nosotros</h3><ul><li>Tienda confiable con entregas rápidas y productos seleccionados.</li><li>Precios en {{ TIENDA.moneda|default:"CUP" }} · Solo vitrina</li></ul></div>
-    <div><h3>Categorías</h3><ul>{% for a in nav|slice:":4" %}<li><a href="{% url 'core:store_categoria' a.id %}">{{ a.nombre }}</a></li>{% endfor %}</ul></div>
+    <div><h3>Categorías</h3><ul>{% for a in nav|slice:":4" %}{% if a.id %}<li><a href="{{ a.url }}">{{ a.nombre }}</a></li>{% endif %}{% endfor %}</ul></div>
     <div><h3>Información Útil</h3><ul><li>Soporte rápido y claro en cada visita.</li><li>Actualizado cada 20 s · Stock exacto</li></ul></div>
     <div><h3>Contacto</h3><ul>{% if TIENDA.objeto.telefono %}<li>☎ {{ TIENDA.objeto.telefono }}</li>{% endif %}{% if TIENDA.objeto.direccion %}<li>📍 {{ TIENDA.objeto.direccion }}</li>{% endif %}{% if tema.activo %}<li>{{ tema.emoji }} {{ tema.nombre }}</li>{% endif %}</ul></div>
   </div>

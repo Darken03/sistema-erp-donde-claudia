@@ -21,7 +21,7 @@ except Exception:  # entorno sin deps PDF completas: se importa lazy al generar
     pisa = None
 from io import BytesIO
 from .models import (
-    Producto, Categoria, Venta, DetalleVenta, PerfilUsuario, Empleado, Turno, Gasto, EntradaProducto, RetiroDonacion, InventarioDiario, MovimientoInventario, Deuda, Deudor, AbonoDeuda, MostradorEstado,
+    Producto, Categoria, CategoriaTienda, Venta, DetalleVenta, PerfilUsuario, Empleado, Turno, Gasto, EntradaProducto, RetiroDonacion, InventarioDiario, MovimientoInventario, Deuda, Deudor, AbonoDeuda, MostradorEstado,
     fmt_cantidad_unidad, ArqueoTurno, ConteoCiego, ConteoCiegoLinea,
     DENOMINACIONES_CUP, DENOMINACIONES_CUP_VALOR,
     GananciaDiaria, BonoCajeraDiario,
@@ -31,7 +31,7 @@ from .models import (
     PuntoVenta,
 )
 from .forms import (
-    ProductoForm, CategoriaForm, EmpleadoForm, PresentacionFormSet,
+    ProductoForm, CategoriaForm, CategoriaTiendaForm, EmpleadoForm, PresentacionFormSet,
     AlmacenForm, ConfigTiendaForm, ConfigAparienciaForm, ConfigRegionalForm,
 )
 from .fechas import (
@@ -1080,7 +1080,12 @@ def categoria_lista(request):
     padres = por_padre.get(None, [])
     arbol = [{'padre': p, 'hijas': por_padre.get(p.id, [])} for p in padres]
     huerfanas = [c for c in cats if c.padre_id and not any(c.padre_id == x.id for x in cats)]
-    return render(request, 'core/categoria_lista.html', {'categorias': cats, 'padres': padres, 'arbol': arbol, 'huerfanas': huerfanas})
+    categorias_tienda = list(
+        CategoriaTienda.objects.prefetch_related('categorias')
+        .order_by('orden', 'nombre'))
+    return render(request, 'core/categoria_lista.html', {
+        'categorias': cats, 'padres': padres, 'arbol': arbol,
+        'huerfanas': huerfanas, 'categorias_tienda': categorias_tienda})
 
 
 @requiere_admin
@@ -1122,6 +1127,54 @@ def categoria_eliminar(request, pk):
         categoria.delete()
         return redirect('core:categoria_lista')
     return render(request, 'core/categoria_confirmar_eliminar.html', {'categoria': categoria})
+
+
+# ============================================================
+# CATEGORÍAS DE LA TIENDA (vitrina /store)
+# ============================================================
+@requiere_admin
+def categoria_tienda_crear(request):
+    if request.method == 'POST':
+        form = CategoriaTiendaForm(request.POST)
+        if form.is_valid():
+            ct = form.save()
+            messages.success(
+                request,
+                f'Categoría de tienda «{ct.nombre}» creada. La vitrina ya la usa.')
+            return redirect('core:categoria_lista')
+    else:
+        form = CategoriaTiendaForm()
+    return render(request, 'core/categoria_tienda_form.html', {
+        'form': form, 'titulo': 'Nueva categoría de tienda'})
+
+
+@requiere_admin
+def categoria_tienda_editar(request, pk):
+    ct = get_object_or_404(CategoriaTienda, pk=pk)
+    if request.method == 'POST':
+        form = CategoriaTiendaForm(request.POST, instance=ct)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f'Categoría de tienda «{ct.nombre}» actualizada.')
+            return redirect('core:categoria_lista')
+    else:
+        form = CategoriaTiendaForm(instance=ct)
+    return render(request, 'core/categoria_tienda_form.html', {
+        'form': form, 'titulo': 'Editar categoría de tienda',
+        'categoria_tienda': ct})
+
+
+@requiere_admin
+@require_POST
+def categoria_tienda_eliminar(request, pk):
+    ct = get_object_or_404(CategoriaTienda, pk=pk)
+    nombre = ct.nombre
+    ct.delete()
+    messages.success(
+        request,
+        f'Categoría de tienda «{nombre}» eliminada. La vitrina vuelve a las '
+        'categorías del ERP.')
+    return redirect('core:categoria_lista')
 
 
 # ============================================================
@@ -6552,6 +6605,84 @@ def _store_nombres_categoria():
     return dict(Categoria.objects.values_list('id', 'nombre'))
 
 
+# ============================================================
+# Categorías de la VITRINA (/store): independientes de las del ERP.
+# Mientras haya una activa, la tienda navega por estas categorías;
+# si no, vuelve al árbol clásico de categorías del ERP.
+# ============================================================
+def _categorias_tienda_activas():
+    return list(CategoriaTienda.objects.filter(activa=True)
+                .prefetch_related('categorias').order_by('orden', 'nombre'))
+
+
+def _tienda_ids_subarbol(ct):
+    """Ids de categorías ERP (con sus hijas) mapeadas a una categoría de tienda."""
+    ids = set()
+    pendientes = list(ct.categorias.all())
+    while pendientes:
+        c = pendientes.pop()
+        if c.id in ids:
+            continue
+        ids.add(c.id)
+        pendientes.extend(list(c.hijas.all()))
+    return ids
+
+
+def _tienda_mapa_hojas():
+    """Mapa categoria ERP (id) → categoría de tienda que la agrupa."""
+    mapa = {}
+    for ct in _categorias_tienda_activas():
+        for cid in _tienda_ids_subarbol(ct):
+            mapa.setdefault(cid, ct)
+    return mapa
+
+
+def _url_categoria_erp(cat_id):
+    from django.urls import reverse as _reverse
+    try:
+        return _reverse('core:store_categoria', args=[cat_id])
+    except Exception:
+        return ''
+
+
+def _url_categoria_tienda(ct):
+    from django.urls import reverse as _reverse
+    try:
+        return _reverse('core:store_categoria_tienda', args=[ct.pk])
+    except Exception:
+        return ''
+
+
+def _url_pagina_producto(categoria_id, tienda_mapa=None):
+    """URL de la categoría (tienda si está mapeada, ERP si no)."""
+    if categoria_id is None:
+        return ''
+    mapa = tienda_mapa if tienda_mapa is not None else _tienda_mapa_hojas()
+    ct = mapa.get(categoria_id)
+    if ct is not None:
+        return _url_categoria_tienda(ct)
+    return _url_categoria_erp(categoria_id)
+
+
+def _arbol_vitrina(todos):
+    """Árbol de la portada: categorías de tienda si las hay; None si no."""
+    cts = _categorias_tienda_activas()
+    if not cts:
+        return None
+    arbol = []
+    for ct in cts:
+        ids = _tienda_ids_subarbol(ct)
+        total = sum(1 for it in todos if it['categoria_id'] in ids)
+        arbol.append({
+            'key': 't%d' % ct.pk, 'id': ct.pk, 'nombre': ct.nombre,
+            'total': total, 'hijas': [],
+            'icono': (ct.icono or '').strip(),
+            'descripcion': ct.descripcion or '',
+            'url': _url_categoria_tienda(ct),
+        })
+    return arbol
+
+
 def store(request):
     """Portada pública /store: hero, tendencias y categorías destacadas.
 
@@ -6565,16 +6696,22 @@ def store(request):
         from django.urls import reverse as _reverse
         return redirect(f"{_reverse('core:store_buscar')}?solo=1")
     items = _store_items()
-    # Árbol para destacadas: padres visibles con sus hijas.
+    # Árbol para destacadas: categorías de tienda si las hay; si no, el
+    # árbol clásico de categorías ERP (padres visibles con sus hijas).
     nombres = _store_nombres_categoria()
-    arbol = _store_arbol(_store_grupos(items), nombres)
+    arbol = _arbol_vitrina(items)
+    if arbol is None:
+        arbol = _store_arbol(_store_grupos(items), nombres)
     # Vitrina estilo Algomio: tendencias (4 primeros disponibles) y
-    # destacadas (4 padres con más productos) para el hero/secciones.
+    # destacadas (4 con más productos) para el hero/secciones.
     disponibles = [it for it in items if it.get('disponible')]
     tendencias = (disponibles or items)[:4]
+    tienda_mapa = _tienda_mapa_hojas()
     for it in tendencias:
-        # Página de la categoría que agrupa al producto (padre o la hoja).
+        # Página de la categoría que agrupa al producto (de tienda si
+        # está mapeada, ERP si no).
         it['pagina_id'] = it.get('padre_top') or it.get('categoria_id')
+        it['pagina_url'] = _url_pagina_producto(it['categoria_id'], tienda_mapa)
     destacadas = sorted(arbol, key=lambda a: a['total'], reverse=True)[:4]
     return render(request, 'core/store.html', {
         'arbol': arbol,
@@ -6604,11 +6741,47 @@ def store_buscar(request):
     return render(request, 'core/store_buscar.html', {
         'q': q,
         'solo': solo,
-        'grupos': _store_grupos(items),
+        'grupos': _grupos_vitrina(items),
         'nav': _nav_categorias(),
         'total': len(items),
         'actualizado': timezone.now().strftime('%H:%M:%S'),
     })
+
+
+def _grupos_vitrina(items):
+    """Grupos del buscador: por categoría de TIENDA si las hay.
+
+    Los productos de categorías ERP mapeadas se agrupan bajo el nombre
+    de su categoría de tienda; los no mapeados caen en «Otros». Sin
+    categorías de tienda, agrupa por categoría ERP como siempre.
+    """
+    cts = _categorias_tienda_activas()
+    if not cts:
+        return _store_grupos(items)
+    ids_por_ct = [(ct, _tienda_ids_subarbol(ct)) for ct in cts]
+    grupos = []
+    por_clave = {}
+    for ct, ids in ids_por_ct:
+        clave = 't%d' % ct.pk
+        por_clave[clave] = {'categoria': ct.nombre, 'items': [],
+                            'padre_top': None, 'hoja_id': None,
+                            'padre_key': clave, 'url': _url_categoria_tienda(ct)}
+        grupos.append(por_clave[clave])
+    otros = {'categoria': 'Otros', 'items': [], 'padre_top': None,
+             'hoja_id': None, 'padre_key': 'otros', 'url': ''}
+    for it in items:
+        destino = None
+        for ct, ids in ids_por_ct:
+            if it['categoria_id'] in ids:
+                destino = ct
+                break
+        if destino is not None:
+            por_clave['t%d' % destino.pk]['items'].append(it)
+        else:
+            otros['items'].append(it)
+    if otros['items']:
+        grupos.append(otros)
+    return [g for g in grupos if g['items']]
 
 
 def _store_grupos(items):
@@ -6634,12 +6807,19 @@ def _store_grupos(items):
 
 
 def _nav_categorias():
-    """Árbol recursivo de padres visibles para el menú en cascada.
+    """Árbol de categorías para el menú en cascada de la tienda.
 
-    Cada nodo: id, nombre, icono e hijas (mismo formato). Incluye
-    categorías aunque estén vacías (su página muestra el aviso).
-    Una hija de padre oculto no se lista.
+    Si hay categorías de tienda activas, el menú las usa (plano, con su
+    propio orden y URL /store/coleccion/). Si no, el árbol clásico de
+    categorías del ERP. Cada nodo lleva su `url`.
     """
+    cts = _categorias_tienda_activas()
+    if cts:
+        return [{
+            'id': ct.pk, 'nombre': ct.nombre,
+            'icono': (ct.icono or '').strip(),
+            'hijas': [], 'url': _url_categoria_tienda(ct),
+        } for ct in cts]
     cats = list(Categoria.objects.select_related('padre').order_by('nombre'))
     visibles = set()
     for c in cats:
@@ -6663,6 +6843,7 @@ def _nav_categorias():
             'icono': (c.icono or '').strip(),
             'hijas': [_nodo(h) for h in hijos_map.get(c.id, [])
                       if h.id in visibles],
+            'url': _url_categoria_erp(c.id),
         }
 
     return [_nodo(c) for c in cats
@@ -6680,12 +6861,16 @@ def _store_arbol(grupos, nombres):
         else:
             clave, nombre, tid = ('p%d' % top), nombres.get(top, ''), top
         if clave not in por_top:
-            por_top[clave] = {'key': clave, 'id': tid, 'nombre': nombre, 'total': 0, 'hijas': []}
+            por_top[clave] = {'key': clave, 'id': tid, 'nombre': nombre,
+                              'total': 0, 'hijas': [],
+                              'url': _url_categoria_erp(tid) if tid else ''}
             arbol.append(por_top[clave])
         por_top[clave]['total'] += len(g['items'])
         if top is not None and g['categoria'] != nombre:
             por_top[clave]['hijas'].append({
-                'id': g.get('hoja_id'), 'nombre': g['categoria'], 'total': len(g['items'])})
+                'id': g.get('hoja_id'), 'nombre': g['categoria'],
+                'total': len(g['items']),
+                'url': _url_categoria_erp(g.get('hoja_id'))})
     arbol.sort(key=lambda a: (a['key'] == 'otros', a['nombre'].lower()))
     return arbol
 
@@ -6711,6 +6896,11 @@ def store_categoria(request, pk):
         migas.append(actual)
         actual = actual.padre
     migas.reverse()
+    # Si esta categoría del ERP está agrupada en una categoría de la
+    # vitrina, la tienda la muestra con ESE nombre: ir a su página.
+    ct_destino = _tienda_mapa_hojas().get(cat.id)
+    if ct_destino is not None:
+        return redirect('core:store_categoria_tienda', ct_destino.pk)
     # Subárbol: la categoría + todos sus descendientes.
     ids = {cat.id}
     pendientes = list(cat.hijas.all())
@@ -6787,6 +6977,42 @@ def store_categoria(request, pk):
     })
 
 
+def store_categoria_tienda(request, pk):
+    """Página pública de una categoría de la VITRINA (/store/coleccion/).
+
+    Muestra juntos, bajo el nombre de la categoría de tienda, los
+    productos de las categorías ERP mapeadas (incluidas sus hijas).
+    Sin login ni compra. Categoría inactiva → 404.
+    """
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Solo GET.'}, status=405)
+    from django.http import Http404
+    ct = get_object_or_404(CategoriaTienda, pk=pk)
+    if not ct.activa:
+        raise Http404('Categoría no disponible en la tienda.')
+    ids = _tienda_ids_subarbol(ct)
+    todos = _store_items()
+    items = [it for it in todos if it['categoria_id'] in ids]
+    grupos = [{
+        'categoria': ct.nombre, 'items': items,
+        'padre_top': None, 'hoja_id': None, 'padre_key': 't%d' % ct.pk,
+        'url': _url_categoria_tienda(ct),
+    }] if items else []
+    arbol = _arbol_vitrina(todos)
+    if arbol is None:
+        arbol = _store_arbol(_store_grupos(todos), _store_nombres_categoria())
+    return render(request, 'core/store_categoria.html', {
+        'categoria': ct,
+        'migas': [ct],
+        'grupos': grupos,
+        'arbol': arbol,
+        'nav': _nav_categorias(),
+        'total': len(items),
+        'solo': request.GET.get('solo') == '1',
+        'actualizado': timezone.now().strftime('%H:%M:%S'),
+    })
+
+
 def store_api_estado(request):
     """JSON público con precios y existencias para el polling de /store/.
 
@@ -6832,15 +7058,27 @@ def _store_detalle(pk):
     } for pr in p.presentaciones.all() if pr.activo]
     cat = p.categoria
     from django.urls import reverse as _reverse
+    # Con categorías de tienda activas, el modal muestra el nombre de la
+    # categoría de la VITRINA (nunca el del ERP) y enlaza a su colección.
+    ct = _tienda_mapa_hojas().get(base['categoria_id'])
+    if ct is not None:
+        categoria_nombre = ct.nombre
+        categoria_padre = ''
+        categoria_url = _url_categoria_tienda(ct)
+    else:
+        categoria_nombre = base['categoria']
+        categoria_padre = cat.padre.nombre if cat and cat.padre else ''
+        categoria_url = (_reverse('core:store_categoria', args=[base['categoria_id']])
+                         if base['categoria_id'] else _reverse('core:store'))
     return {
         'id': base['id'],
         'codigo': base['codigo'],
         'nombre': base['nombre'],
         'descripcion': p.descripcion or '',
-        'categoria': base['categoria'],
+        'categoria': categoria_nombre,
         'categoria_id': base['categoria_id'],
-        'categoria_padre': cat.padre.nombre if cat and cat.padre else '',
-        'categoria_url': _reverse('core:store_categoria', args=[base['categoria_id']]) if base['categoria_id'] else _reverse('core:store'),
+        'categoria_padre': categoria_padre,
+        'categoria_url': categoria_url,
         'imagen': base['imagen'],
         'precio': str(base['precio']),
         'etiqueta': base['etiqueta'],

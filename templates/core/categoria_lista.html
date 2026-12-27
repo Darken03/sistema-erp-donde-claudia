@@ -83,4 +83,68 @@
         </div>
     </div>
 </div>
+
+<!-- ===== Categorías de la TIENDA (vitrina /store) ===== -->
+<div class="d-flex justify-content-between align-items-center mb-3 mt-4 flex-wrap gap-2">
+    <h2 class="mb-0 fs-4"><i class="bi bi-shop me-2"></i>Categorías de la tienda
+        <small class="text-muted fs-6">cómo se ven en /store</small></h2>
+    <a href="{% url 'core:categoria_tienda_crear' %}" class="btn btn-outline-primary">
+        <i class="bi bi-plus-lg me-1"></i> Nueva categoría de tienda
+    </a>
+</div>
+
+<div class="alert alert-warning d-flex gap-2 align-items-start py-2">
+    <i class="bi bi-lightbulb mt-1"></i>
+    <div class="small">Con categorías de tienda <strong>activas</strong>, la vitrina /store navega <strong>solo</strong> por ellas: eliges qué categorías del ERP se agrupan y con qué nombre (p. ej. <em>«Botellas Rafa»</em> → <em>«Botellas»</em>). Sin ninguna activa, la tienda usa las categorías de aquí arriba tal cual.</div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Nombre en la tienda</th>
+                        <th>Agrupa categorías del ERP</th>
+                        <th>Orden</th>
+                        <th>Activa</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ct in categorias_tienda %}
+                    <tr>
+                        <td class="fw-bold">{% if ct.icono|slice:":3" == "bi-" %}<i class="bi {{ ct.icono }}"></i>{% elif ct.icono %}{{ ct.icono }}{% else %}🏷️{% endif %} {{ ct.nombre }}</td>
+                        <td>
+                            {% for c in ct.categorias.all %}<span class="badge bg-secondary">{{ c.nombre }}</span> {% empty %}<span class="text-muted">— sin asignar —</span>{% endfor %}
+                        </td>
+                        <td>{{ ct.orden }}</td>
+                        <td>{% if ct.activa %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'core:categoria_tienda_editar' ct.pk %}" class="btn btn-outline-primary" title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form method="post" action="{% url 'core:categoria_tienda_eliminar' ct.pk %}" class="d-inline"
+                                      onsubmit="return confirm('¿Eliminar la categoría de tienda «{{ ct.nombre }}»? La vitrina volverá a las categorías del ERP.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger" title="Eliminar">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            Ninguna todavía: la tienda muestra las categorías del ERP con su nombre original.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 {% endblock %}

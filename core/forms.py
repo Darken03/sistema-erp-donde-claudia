@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.forms import inlineformset_factory
 from PIL import Image
-from .models import Producto, Categoria, Empleado, PresentacionProducto, PerfilUsuario, Almacen, ConfiguracionTienda
+from .models import Producto, Categoria, CategoriaTienda, Empleado, PresentacionProducto, PerfilUsuario, Almacen, ConfiguracionTienda
 
 try:
     from pillow_heif import register_heif_opener
@@ -269,6 +269,38 @@ class CategoriaForm(forms.ModelForm):
             qs = qs.exclude(pk__in=excluidos)
         self.fields['padre'].queryset = qs
         self.fields['padre'].required = False
+
+
+class CategoriaTiendaForm(forms.ModelForm):
+    """Categoría de la vitrina /store: agrupa categorías del ERP bajo
+    otro nombre (p. ej. «Botellas Rafa» → «Botellas»)."""
+
+    class Meta:
+        model = CategoriaTienda
+        fields = ['nombre', 'icono', 'descripcion', 'categorias', 'orden', 'activa']
+        widgets = {
+            'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Botellas'}),
+            'icono': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '🍾 o bi-cup', 'maxlength': '30'}),
+            'descripcion': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Texto que se muestra en la tarjeta de la tienda'}),
+            'categorias': forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}),
+            'orden': forms.NumberInput(attrs={'class': 'form-control', 'min': '0'}),
+            'activa': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+        labels = {
+            'categorias': 'Categorías del ERP que agrupa',
+            'orden': 'Orden (menor sale primero)',
+            'activa': 'Activa en la tienda',
+        }
+        help_texts = {
+            'icono': 'Emoji (🍾, 🧃) o clase Bootstrap Icons. Vacío = inicial del nombre.',
+            'categorias': 'Los productos de estas categorías (y sus hijas) salen juntos '
+                          'bajo este nombre en /store. La categoría ERP debe estar '
+                          '«Mostrar en la tienda» para que sus productos aparezcan.',
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['orden'].required = False
 
 
 class EmpleadoForm(forms.ModelForm):

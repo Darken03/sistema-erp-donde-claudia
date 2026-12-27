@@ -28,6 +28,9 @@ urlpatterns = [
     path('categorias/crear/', views.categoria_crear, name='categoria_crear'),
     path('categorias/<int:pk>/editar/', views.categoria_editar, name='categoria_editar'),
     path('categorias/<int:pk>/eliminar/', views.categoria_eliminar, name='categoria_eliminar'),
+    path('categorias-tienda/nueva/', views.categoria_tienda_crear, name='categoria_tienda_crear'),
+    path('categorias-tienda/<int:pk>/editar/', views.categoria_tienda_editar, name='categoria_tienda_editar'),
+    path('categorias-tienda/<int:pk>/eliminar/', views.categoria_tienda_eliminar, name='categoria_tienda_eliminar'),
     # Empleados (solo admin)
     path('empleados/', views.empleado_lista, name='empleado_lista'),
     path('empleados/crear/', views.empleado_crear, name='empleado_crear'),
@@ -152,6 +155,7 @@ urlpatterns = [
     path('store/', views.store, name='store'),
     path('store/buscar/', views.store_buscar, name='store_buscar'),
     path('store/categoria/<int:pk>/', views.store_categoria, name='store_categoria'),
+    path('store/coleccion/<int:pk>/', views.store_categoria_tienda, name='store_categoria_tienda'),
     path('store/api/estado/', views.store_api_estado, name='store_api'),
     path('store/api/producto/<int:pk>/', views.store_producto_detalle, name='store_producto_api'),
     path('mostrador/estado/', views.mostrador_estado, name='mostrador_estado'),
