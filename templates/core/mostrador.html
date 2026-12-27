@@ -221,12 +221,12 @@
     backdrop-filter:blur(10px); transition:transform .3s ease, border-color .3s ease;
   }
   .car-card:hover { transform:translateY(-6px) scale(1.02); border-color:rgba(253,230,138,.75); }
-  /* La imagen completa siempre cabe: nunca se recorta ni se estira */
-  .car-img { height:clamp(180px,24vh,260px); display:flex; align-items:center; justify-content:center;
-    background:#ffffff; overflow:hidden; padding:8px; box-sizing:border-box; }
-  .car-img img { display:block; width:auto; height:auto; max-width:100%; max-height:100%;
-    object-fit:contain; object-position:center; }
-  .car-img .noimg { font-size:56px; opacity:.85; }
+  /* La imagen ocupa TODO el ancho y alto de la tarjeta: sin fondo blanco */
+  .car-img { width:100%; aspect-ratio:4 / 5; display:block; overflow:hidden;
+    background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.04)); }
+  .car-img img { display:block; width:100%; height:100%;
+    object-fit:cover; object-position:center center; }
+  .car-img .noimg { width:100%; height:100%; display:grid; place-items:center; font-size:56px; opacity:.85; }
   .car-body { padding:14px 16px 18px; }
   .car-cat { font-size:10.5px; text-transform:uppercase; letter-spacing:.09em; opacity:.6; }
   .car-name { font-size:16px; font-weight:800; margin:5px 0 8px; min-height:40px; display:flex; align-items:center; justify-content:center; }
@@ -258,7 +258,7 @@
   body.carousel-mode .carousel-head .hint { font-size:15px; opacity:.75; }
   body.carousel-mode .carousel-track { gap:30px; }
   body.carousel-mode .car-card { max-width:clamp(260px,22vw,360px); border-radius:26px; }
-  body.carousel-mode .car-img { height:clamp(200px,30vh,320px); padding:12px; }
+  body.carousel-mode .car-img { aspect-ratio:4 / 5; }
   body.carousel-mode .car-img .noimg { font-size:74px; }
   body.carousel-mode .car-body { padding:18px 18px 24px; }
   body.carousel-mode .car-cat { font-size:12px; }
@@ -291,7 +291,7 @@
   @media (max-width:560px) {
     #itemsBox { grid-template-columns:1fr; }
     .car-card { flex:1 1 100%; }
-    .car-img { height:150px; }
+    .car-img { aspect-ratio:16 / 10; }
     .fest-strip { font-size:15px; }
   }
   @media (max-width:768px) {
