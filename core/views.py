@@ -407,6 +407,23 @@ def _listado_inventario_productos(categoria_id=None, almacen_id=None):
 
 
 @requiere_admin
+@require_POST
+def productos_carrusel_todos(request):
+    """Marca o desmarca «Carrusel» en todos los productos activos a la vez."""
+    accion = request.POST.get('accion')
+    if accion not in ('marcar', 'desmarcar'):
+        messages.error(request, 'Acción no válida.')
+        return redirect('core:producto_lista')
+    valor = (accion == 'marcar')
+    total = Producto.objects.filter(activo=True).update(en_carrusel=valor)
+    messages.success(
+        request,
+        f'{total} producto(s) {"marcados" if valor else "desmarcados"} '
+        'para el carrusel del mostrador.')
+    return redirect('core:producto_lista')
+
+
+@requiere_admin
 def productos_listado_imprimir(request):
     """Listado imprimible de productos por categoría con existencias."""
     categoria_id = request.GET.get('categoria') or None

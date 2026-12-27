@@ -12,6 +12,22 @@
       <a href="{% url 'core:productos_listado_imprimir' %}" class="btn btn-outline-secondary" target="_blank">
           <i class="bi bi-printer me-1"></i> Imprimir listado por categoría
       </a>
+      <form method="post" action="{% url 'core:productos_carrusel_todos' %}" class="d-inline"
+            onsubmit="return confirm('¿Marcar TODOS los productos activos para el carrusel del mostrador?');">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="marcar">
+          <button type="submit" class="btn btn-outline-success">
+              <i class="bi bi-arrow-repeat me-1"></i> Carrusel: marcar todos
+          </button>
+      </form>
+      <form method="post" action="{% url 'core:productos_carrusel_todos' %}" class="d-inline"
+            onsubmit="return confirm('¿Quitar el carrusel a TODOS los productos?');">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="desmarcar">
+          <button type="submit" class="btn btn-outline-danger">
+              <i class="bi bi-x-circle me-1"></i> Quitar todos
+          </button>
+      </form>
       <a href="{% url 'core:producto_crear' %}" class="btn btn-primary">
           <i class="bi bi-plus-lg me-1"></i> Nuevo Producto
       </a>

@@ -65,7 +65,9 @@
 
   /* ===== Contenido ===== */
   .cd-content { flex:1; display:flex; flex-direction:column; padding:28px 40px 20px; overflow:hidden; min-height:0; }
-  .cd-scroll { flex:1; overflow-y:auto; min-height:0; scrollbar-width:thin; padding:4px 2px 10px; }
+  .cd-scroll { flex:1; overflow-y:auto; min-height:0; scrollbar-width:none; padding:4px 2px 10px; }
+  .cd-scroll::-webkit-scrollbar { display:none; }
+  #itemsBox { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; align-content:start; }
   .empty { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px 20px; }
   .rings { position:relative; width:170px; height:170px; display:grid; place-items:center; margin-bottom:10px; }
   .rings span { position:absolute; inset:0; border-radius:50%; border:2px solid rgba(139,92,246,.5); animation:ring 2.8s ease-out infinite; }
@@ -80,10 +82,10 @@
   .empty p { font-size:15.5px; opacity:.6; }
 
   .cd-item {
-    display:flex; justify-content:space-between; align-items:center; gap:16px;
-    padding:16px 22px; margin-bottom:13px; border-radius:18px;
-    background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.03));
-    border:1px solid rgba(255,255,255,.14);
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    padding:16px 14px; border-radius:20px; text-align:center;
+    background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.03));
+    border:1px solid rgba(255,255,255,.16);
     box-shadow:0 10px 30px -12px rgba(0,0,0,.6);
     backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
     animation:cardIn .5s cubic-bezier(.22,1.2,.36,1) backwards;
@@ -104,21 +106,21 @@
     35% { transform:scale(1.014); background-color:rgba(251,191,36,.22); }
     100% { transform:scale(1); background-color:transparent; }
   }
-  .item-left { display:flex; align-items:center; gap:16px; min-width:0; }
-  .avatar { width:54px; height:54px; flex-shrink:0; border-radius:17px; display:grid; place-items:center;
-    font-size:23px; font-weight:800; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.4);
+  .item-left { display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; width:100%; }
+  .avatar { width:76px; height:76px; flex-shrink:0; border-radius:22px; display:grid; place-items:center;
+    font-size:30px; font-weight:800; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.4);
     border:1px solid rgba(255,255,255,.25); box-shadow:inset 0 1px 0 rgba(255,255,255,.3); overflow:hidden; }
   .avatar img { width:100%; height:100%; object-fit:cover; }
   .cd-item.is-new .avatar { animation:iconPop .55s cubic-bezier(.34,1.8,.64,1); }
   @keyframes iconPop { 0% { transform:scale(.4) rotate(-14deg);} 60% { transform:scale(1.18) rotate(4deg);} 100% { transform:scale(1);} }
-  .item-name { font-size:20px; font-weight:700; word-break:break-word; }
-  .item-sub { display:flex; align-items:center; gap:8px; margin-top:5px; font-size:13px; opacity:.85; flex-wrap:wrap; }
+  .item-name { font-size:17px; font-weight:700; word-break:break-word; line-height:1.25; }
+  .item-sub { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:4px; font-size:12.5px; opacity:.85; flex-wrap:wrap; }
   .pill { font-size:11.5px; font-weight:700; padding:2px 10px; border-radius:99px;
     background:rgba(139,92,246,.28); border:1px solid rgba(139,92,246,.55); }
   .qty { font-variant-numeric:tabular-nums; }
   .qty strong { font-size:15px; }
-  .item-price { font-size:25px; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums;
-    background:linear-gradient(135deg,#93c5fd,#c4b5fd); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .item-price { font-size:24px; font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums;
+    color:#fde68a; text-shadow:0 2px 12px rgba(251,191,36,.45), 0 1px 2px rgba(0,0,0,.7); }
   .item-price.tick { animation:priceTick .5s ease-out; }
   @keyframes priceTick { 0% { transform:scale(1);} 40% { transform:scale(1.2);} 100% { transform:scale(1);} }
   @keyframes totalBump { 0% { transform:scale(1);} 35% { transform:scale(1.13);} 100% { transform:scale(1);} }
@@ -273,12 +275,15 @@
   .fest-strip span:nth-child(3n){ animation-delay:.8s; }
   @keyframes festBob { 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-5px); } }
 
+  @media (max-width:1200px) { #itemsBox { grid-template-columns:repeat(3,minmax(0,1fr)); } }
   @media (max-width:900px) {
+    #itemsBox { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .carousel-track { flex-wrap:wrap; gap:16px; }
     .car-card { flex:1 1 calc(50% - 8px); max-width:none; }
     body.carousel-mode .car-card { max-width:none; }
   }
   @media (max-width:560px) {
+    #itemsBox { grid-template-columns:1fr; }
     .car-card { flex:1 1 100%; }
     .car-img { height:150px; }
     .fest-strip { font-size:15px; }
@@ -350,6 +355,7 @@
   var ESTADO_URL = '{% url "core:mostrador_estado" %}?pantalla={{ pantalla|default:1 }}';
   var CARRUSEL_URL = '{% url "core:mostrador_carrusel" %}';
   var itemsBox = document.getElementById('itemsBox');
+  var scrollEl = document.getElementById('scroll');
   var carouselBox = document.getElementById('carouselBox');
   var carouselTrack = document.getElementById('carouselTrack');
   var carRain = document.getElementById('carRain');
@@ -383,6 +389,36 @@
   var lastSig = '';   // firma del último estado pintado: si no cambia, no se re-renderiza
   var emptySince = null, carouselOn = false, carouselData = null;
   var IDLE_MS = 30000;  // 30 s de reposo sin nada en el carrito
+  var autoScrollTimer = null, scrollDir = 1, scrollPause = 0;
+  function detenerAutoScroll(){
+    clearInterval(autoScrollTimer); autoScrollTimer = null;
+    scrollDir = 1; scrollPause = 0;
+    if (scrollEl) scrollEl.scrollTop = 0;
+  }
+  function actualizarAutoScroll(){
+    if (!scrollEl) return;
+    var overflow = scrollEl.scrollHeight - scrollEl.clientHeight;
+    if (overflow <= 12){ detenerAutoScroll(); return; }
+    if (autoScrollTimer) return;
+    autoScrollTimer = setInterval(function(){
+      if (scrollPause > 0){ scrollPause--; return; }
+      var max = scrollEl.scrollHeight - scrollEl.clientHeight;
+      if (max <= 12){ detenerAutoScroll(); return; }
+      if (scrollDir > 0){
+        scrollEl.scrollTop += 2;
+        if (scrollEl.scrollTop >= max - 1){ scrollEl.scrollTop = max; scrollDir = -1; scrollPause = 45; }
+      } else {
+        scrollEl.scrollTop -= 2;
+        if (scrollEl.scrollTop <= 1){ scrollEl.scrollTop = 0; scrollDir = 1; scrollPause = 45; }
+      }
+    }, 40);
+  }
+  if (scrollEl){
+    scrollEl.addEventListener('mouseenter', function(){ scrollPause = 9999; });
+    scrollEl.addEventListener('mouseleave', function(){ scrollPause = 10; });
+    scrollEl.addEventListener('touchstart', function(){ scrollPause = 9999; }, {passive:true});
+    scrollEl.addEventListener('touchend', function(){ scrollPause = 10; });
+  }
 
   /* Carrusel: 4 productos a la vez, cambiando cada 5 segundos */
   var CAR_SIZE = 4, ROTATE_MS = 5000, rotateTimer = null, carPage = 0;
@@ -437,6 +473,10 @@
       document.body.classList.remove('carousel-mode');
       carouselOn = false;
       return;
+    }
+    for (var i = productos.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = productos[i]; productos[i] = productos[j]; productos[j] = tmp;
     }
     carouselData = productos;
     carPage = 0;
@@ -564,6 +604,7 @@
       prevMap = {};
       emptySince = null;
       setCarousel(false);
+      detenerAutoScroll();
       if (emptyBox) emptyBox.style.display = 'none';
       thanksBox.classList.add('show');
       eqBars.classList.remove('on');
@@ -579,6 +620,7 @@
     if (!items || !items.length){
       itemsBox.innerHTML = '';
       prevMap = {};
+      detenerAutoScroll();
       if (emptyBox) emptyBox.style.display = '';
       eqBars.classList.remove('on');
       animarTotal(0);
@@ -612,6 +654,7 @@
     prevMap = nextMap;
     itemsBox.innerHTML = html;
     animarTotal(total);
+    actualizarAutoScroll();
     if (recien.length){
       var txt = recien.length === 1 ? '＋ ' + recien[0] + ' añadido' : '＋ ' + recien.length + ' productos añadidos';
       addedToast.textContent = txt;

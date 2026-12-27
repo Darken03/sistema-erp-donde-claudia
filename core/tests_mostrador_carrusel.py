@@ -59,6 +59,38 @@ class MostradorCarruselTest(TestCase):
         self.assertIn(reverse('core:mostrador_carrusel'), html)
         self.assertContains(r, 'data-festivo="navidad"')
 
+    def test_marcar_todos_y_carrusel_devuelve_cuatro_unicos(self):
+        r = self.client.post(reverse('core:productos_carrusel_todos'),
+                             {'accion': 'marcar'})
+        self.assertEqual(r.status_code, 302)
+        for p in (self.p1, self.p2, self.p3, self.p4):
+            p.refresh_from_db()
+            self.assertTrue(p.en_carrusel)
+        # Un quinto producto disponible para tener variedad de sobra.
+        p5 = Producto.objects.create(
+            nombre='Botella5', codigo='C5', categoria=self.cat,
+            unidad_medida='unidades', precio_compra=D('10'),
+            precio_venta=D('35'), stock=D('4'), en_carrusel=True)
+        ids = [x['id'] for x in self.client.get(
+            reverse('core:mostrador_carrusel')).json()['productos']]
+        # Sin repetidos y al menos 4 disponibles (p4 está agotado).
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertGreaterEqual(len(ids), 4)
+        self.assertNotIn(self.p4.pk, ids)
+        self.assertIn(p5.pk, ids)
+
+        r = self.client.post(reverse('core:productos_carrusel_todos'),
+                             {'accion': 'desmarcar'})
+        self.assertEqual(r.status_code, 302)
+        self.p1.refresh_from_db()
+        self.assertFalse(self.p1.en_carrusel)
+
+    def test_mostrador_cuatro_columnas_y_autoscroll(self):
+        r = self.client.get(reverse('core:mostrador_display'))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'grid-template-columns:repeat(4,minmax(0,1fr))')
+        self.assertContains(r, 'actualizarAutoScroll')
+
     def test_formulario_producto_tiene_pleca_carrusel(self):
         r = self.client.get(reverse('core:producto_editar', args=[self.p3.pk]))
         self.assertEqual(r.status_code, 200)
