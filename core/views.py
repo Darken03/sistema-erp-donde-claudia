@@ -1077,6 +1077,23 @@ def categoria_lista(request):
         return total
     for c in cats:
         c.subtotal = _subtotal(c)
+    # Hijas directas + nivel de profundidad: la tabla lista cualquier
+    # nivel (padre → hija → nieta → ...), no solo dos.
+    cats_por_id = {c.id: c for c in cats}
+    nivel_por_id = {}
+    for c in cats:
+        nivel, actual, guard = 0, c, 0
+        while actual.padre_id is not None and guard < 100:
+            nivel += 1
+            actual = cats_por_id.get(actual.padre_id)
+            if actual is None:
+                break
+            guard += 1
+        nivel_por_id[c.id] = nivel
+    for c in cats:
+        c.nivel = nivel_por_id[c.id]
+        c.hijas_admin = hijos_map.get(c.id, [])
+        c.indent = 16 + c.nivel * 28
     padres = por_padre.get(None, [])
     arbol = [{'padre': p, 'hijas': por_padre.get(p.id, [])} for p in padres]
     huerfanas = [c for c in cats if c.padre_id and not any(c.padre_id == x.id for x in cats)]

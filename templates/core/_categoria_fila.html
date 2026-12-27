@@ -1,0 +1,27 @@
+{# Fila de una categoría del ERP con sus hijas — recursivo, cualquier profundidad. #}
+<tr{% if cat.nivel == 0 %} class="table-light fw-bold"{% endif %}>
+    <td style="padding-left:{{ cat.indent }}px;">
+        {% if cat.nivel %}{% for _ in ""|center:cat.nivel %}↳ {% endfor %}{% endif %}{% if cat.icono|slice:":3" == "bi-" %}<i class="bi {{ cat.icono }}"></i>{% elif cat.icono %}{{ cat.icono }}{% else %}{% if cat.nivel %}🏷️{% else %}📁{% endif %}{% endif %} {{ cat.nombre }}{% if cat.hijas_admin %} <span class="badge bg-secondary ms-1">{{ cat.hijas_admin|length }} sub</span>{% endif %}
+    </td>
+    <td class="text-muted">{% if cat.nivel == 0 %}— principal —{% else %}{{ cat.padre.nombre|default:"—" }}{% endif %}</td>
+    <td>{% if cat.visible_store %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-danger" title="Oculta en /store: sus productos no salen en la tienda">No 🚫</span>{% endif %}</td>
+    <td>{{ cat.descripcion|default:"-"|truncatechars:60 }}</td>
+    <td><span class="badge bg-info" title="Directos: {{ cat.num_productos }} · Subárbol: {{ cat.subtotal }}">{{ cat.subtotal }}</span></td>
+    <td>{{ cat.fecha_creacion|date:"d/m/Y" }}</td>
+    <td>
+        <div class="btn-group btn-group-sm">
+            <a href="{% url 'core:categoria_crear' %}?padre={{ cat.pk }}" class="btn btn-outline-success" title="Crear subcategoría de {{ cat.nombre }}">
+                <i class="bi bi-plus-lg"></i> Sub
+            </a>
+            <a href="{% url 'core:categoria_editar' cat.pk %}" class="btn btn-outline-primary" title="Editar">
+                <i class="bi bi-pencil"></i>
+            </a>
+            <a href="{% url 'core:categoria_eliminar' cat.pk %}" class="btn btn-outline-danger" title="Eliminar">
+                <i class="bi bi-trash"></i>
+            </a>
+        </div>
+    </td>
+</tr>
+{% for h in cat.hijas_admin %}
+{% include "core/_categoria_fila.html" with cat=h %}
+{% endfor %}

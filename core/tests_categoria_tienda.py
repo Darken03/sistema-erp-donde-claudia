@@ -146,3 +146,47 @@ class CategoriaTiendaTest(TestCase):
         self.client.login(username='catd_cajero', password='x12345')
         r = self.client.get(reverse('core:categoria_tienda_crear'))
         self.assertEqual(r.status_code, 302)  # redirige (requiere admin)
+
+    def test_tres_niveles_de_profundidad(self):
+        """padre → hija → nieta agrupadas: los productos de TODAS salen."""
+        nieta = Categoria.objects.create(nombre='NietaX', padre=self.erp_hija)
+        Producto.objects.create(nombre='ProdNieta', unidad_medida='unidades',
+                                precio_compra=1, precio_venta=5,
+                                stock=Decimal('2'), categoria=nieta)
+        ct = self._crear_tienda()  # mapea self.erp (el padre)
+        html = self.client.get(
+            reverse('core:store_categoria_tienda', args=[ct.pk])).content.decode()
+        for n in ('Botella Agua', 'Pomo Plastico', 'ProdNieta'):
+            self.assertIn(n, html)
+
+    def test_nieta_mapeada_directamente_y_regla_de_visibilidad(self):
+        nieta = Categoria.objects.create(nombre='NietaO', padre=self.erp_hija)
+        Producto.objects.create(nombre='ProdNietaO', unidad_medida='unidades',
+                                precio_compra=1, precio_venta=5,
+                                stock=Decimal('2'), categoria=nieta)
+        ct = CategoriaTienda.objects.create(nombre='SoloNieta', activa=True)
+        ct.categorias.set([nieta])
+        url = reverse('core:store_categoria_tienda', args=[ct.pk])
+        self.assertIn('ProdNietaO',
+                      self.client.get(url).content.decode())
+        # Regla documentada: una categoría ERP oculta de la tienda no
+        # aporta productos aunque esté agrupada.
+        nieta.visible_store = False
+        nieta.save()
+        self.assertNotIn('ProdNietaO',
+                         self.client.get(url).content.decode())
+
+    def test_admin_marca_ocultas_y_lista_nietas(self):
+        nieta = Categoria.objects.create(nombre='NietaAdmin', padre=self.erp_hija)
+        self.erp_hija.visible_store = False
+        self.erp_hija.save()
+        self.client.login(username='catd_admin', password='x12345')
+        # El picker de categorías agrupadas marca las ocultas con 🚫.
+        r = self.client.get(reverse('core:categoria_tienda_crear'))
+        self.assertContains(r, 'oculta en la tienda')
+        # La tabla del ERP lista cualquier profundidad (nieta incluida)
+        # y avisa de la oculta en rojo.
+        r = self.client.get(reverse('core:categoria_lista'))
+        self.assertContains(r, 'NietaAdmin')
+        self.assertContains(r, 'No 🚫')
+        self.assertContains(r, 'sus productos no salen en la tienda')

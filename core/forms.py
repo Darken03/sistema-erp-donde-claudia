@@ -301,6 +301,17 @@ class CategoriaTiendaForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['orden'].required = False
+        # Marcar las categorías del ERP ocultas de la tienda: si el admin
+        # las agrupa, sus productos NO van a salir y conviene verlo aquí.
+        ocultas = set(Categoria.objects.filter(
+            visible_store=False).values_list('pk', flat=True))
+
+        def _etiqueta(c):
+            if c.pk in ocultas:
+                return '🚫 %s — oculta en la tienda' % c.nombre
+            return c.nombre
+
+        self.fields['categorias'].label_from_instance = _etiqueta
 
 
 class EmpleadoForm(forms.ModelForm):

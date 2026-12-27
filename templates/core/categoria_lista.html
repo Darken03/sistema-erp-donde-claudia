@@ -31,48 +31,8 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for nodo in arbol %}
-                    <tr class="table-light">
-                        <td class="fw-bold">{% if nodo.padre.icono|slice:":3" == "bi-" %}<i class="bi {{ nodo.padre.icono }}"></i>{% elif nodo.padre.icono %}{{ nodo.padre.icono }}{% else %}📁{% endif %} {{ nodo.padre.nombre }} <span class="badge bg-secondary ms-1">{{ nodo.hijas|length }} sub</span></td>
-                        <td class="text-muted">— principal —</td>
-                        <td>{% if nodo.padre.visible_store %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
-                        <td>{{ nodo.padre.descripcion|default:"-"|truncatechars:60 }}</td>
-                        <td><span class="badge bg-info" title="Directos: {{ nodo.padre.num_productos }} · Subárbol: {{ nodo.padre.subtotal }}">{{ nodo.padre.subtotal }}</span></td>
-                        <td>{{ nodo.padre.fecha_creacion|date:"d/m/Y" }}</td>
-                        <td>
-                            <div class="btn-group btn-group-sm">
-                                <a href="{% url 'core:categoria_crear' %}?padre={{ nodo.padre.pk }}" class="btn btn-outline-success" title="Crear subcategoría de {{ nodo.padre.nombre }}">
-                                    <i class="bi bi-plus-lg"></i> Sub
-                                </a>
-                                <a href="{% url 'core:categoria_editar' nodo.padre.pk %}" class="btn btn-outline-primary" title="Editar">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                                <a href="{% url 'core:categoria_eliminar' nodo.padre.pk %}" class="btn btn-outline-danger" title="Eliminar">
-                                    <i class="bi bi-trash"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    {% for h in nodo.hijas %}
-                    <tr>
-                        <td class="ps-4">↳ {% if h.icono|slice:":3" == "bi-" %}<i class="bi {{ h.icono }}"></i>{% elif h.icono %}{{ h.icono }}{% endif %}{{ h.nombre }}</td>
-                        <td>{{ h.padre.nombre|default:"—" }}</td>
-                        <td>{% if h.visible_store %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
-                        <td>{{ h.descripcion|default:"-"|truncatechars:60 }}</td>
-                        <td><span class="badge bg-info">{{ h.num_productos }}</span></td>
-                        <td>{{ h.fecha_creacion|date:"d/m/Y" }}</td>
-                        <td>
-                            <div class="btn-group btn-group-sm">
-                                <a href="{% url 'core:categoria_editar' h.pk %}" class="btn btn-outline-primary" title="Editar">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                                <a href="{% url 'core:categoria_eliminar' h.pk %}" class="btn btn-outline-danger" title="Eliminar">
-                                    <i class="bi bi-trash"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
+                    {% for p in padres %}
+                    {% include "core/_categoria_fila.html" with cat=p %}
                     {% empty %}
                     <tr>
                         <td colspan="7" class="text-center text-muted py-4">No hay categorias registradas</td>
@@ -116,7 +76,7 @@
                     <tr>
                         <td class="fw-bold">{% if ct.icono|slice:":3" == "bi-" %}<i class="bi {{ ct.icono }}"></i>{% elif ct.icono %}{{ ct.icono }}{% else %}🏷️{% endif %} {{ ct.nombre }}</td>
                         <td>
-                            {% for c in ct.categorias.all %}<span class="badge bg-secondary">{{ c.nombre }}</span> {% empty %}<span class="text-muted">— sin asignar —</span>{% endfor %}
+                            {% for c in ct.categorias.all %}<span class="badge {% if c.visible_store %}bg-secondary{% else %}bg-danger{% endif %}" title="{% if c.visible_store %}Visible en /store{% else %}🚫 OCULTA en /store: sus productos no saldrán en la tienda{% endif %}">{{ c.nombre }}{% if not c.visible_store %} 🚫{% endif %}</span> {% empty %}<span class="text-muted">— sin asignar —</span>{% endfor %}
                         </td>
                         <td>{{ ct.orden }}</td>
                         <td>{% if ct.activa %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
