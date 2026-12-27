@@ -963,6 +963,10 @@ class Deudor(models.Model):
     ci = models.CharField(max_length=20, unique=True, null=True, blank=True)
     telefono = models.CharField(max_length=30, blank=True, default='')
     activo = models.BooleanField(default=True)
+    # VIP: las NUEVAS deudas de producto se valorizan al COSTO
+    # (precio de compra), no al precio de venta. Las deudas previas
+    # conservan el precio con que fueron registradas.
+    es_vip = models.BooleanField('Es VIP', default=False)
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True)
 

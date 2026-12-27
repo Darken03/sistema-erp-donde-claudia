@@ -2,9 +2,20 @@
 
 {% block title %}{{ deudor.nombre_display }} - BizMaster{% endblock %}
 
+{% block extra_css %}
+<style>
+.vip-badge-detalle {
+    background:linear-gradient(135deg,#f5c518,#d4a017); color:#4a3606;
+    font-weight:800; font-size:12px; letter-spacing:.04em; vertical-align:middle;
+    border-radius:99px; padding:5px 12px;
+    box-shadow:0 2px 10px rgba(212,160,23,.4);
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="mb-0"><i class="bi bi-person-badge me-2"></i>{{ deudor.nombre_display }}</h2>
+    <h2 class="mb-0"><i class="bi bi-person-badge me-2"></i>{{ deudor.nombre_display }}{% if deudor.es_vip %} <span class="badge vip-badge-detalle">👑 VIP · cobra al costo</span>{% endif %}</h2>
     <a href="{% url 'core:deudor_lista' %}" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left me-1"></i> Volver
     </a>

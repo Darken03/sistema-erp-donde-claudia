@@ -34,6 +34,19 @@
                     <label class="form-label">Teléfono</label>
                     <input type="text" name="telefono" class="form-control" value="{{ deudor.telefono|default:'' }}" placeholder="Opcional">
                 </div>
+                <div class="col-12">
+                    <div class="vip-switch-box">
+                        <div class="form-check form-switch m-0">
+                            <input type="checkbox" name="es_vip" class="form-check-input vip-switch" id="id_es_vip"
+                                   {% if deudor.es_vip %}checked{% endif %}>
+                            <label class="form-check-label" for="id_es_vip">
+                                <i class="bi bi-star-fill text-warning me-1"></i>Es VIP <span class="vip-crown">👑</span>
+                            </label>
+                        </div>
+                        <small class="text-muted">Las <strong>nuevas</strong> deudas de productos se cobrarán al <strong>costo</strong> (precio de compra), no al precio de venta. Las deudas anteriores se quedan como están.</small>
+                        {% if deudor.es_vip %}<span class="vip-badge-live">👑 VIP ACTIVO</span>{% endif %}
+                    </div>
+                </div>
             </div>
             <hr>
             <div class="d-flex gap-2 justify-content-end">
@@ -45,4 +58,29 @@
         </form>
     </div>
 </div>
+
+<style>
+.vip-switch-box {
+    border:1.5px solid #f1d38a; border-radius:12px; padding:10px 14px;
+    background:linear-gradient(135deg,#fffdf3,#fdf3d3);
+    display:flex; flex-direction:column; gap:4px; position:relative;
+}
+.vip-switch-box .form-check-label { font-weight:700; color:#8a6a12; font-size:14px; }
+.vip-switch-box small { color:#8a6a12; opacity:.85; }
+.vip-switch { width:3rem; height:1.6rem; }
+.vip-switch:checked {
+    background-color:#d4a017; border-color:#b8860b;
+    background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
+}
+.vip-crown { font-size:16px; }
+.vip-badge-live {
+    position:absolute; top:-9px; right:12px; font-size:10px; font-weight:800;
+    background:linear-gradient(135deg,#f5c518,#d4a017); color:#4a3606;
+    border-radius:99px; padding:2px 10px; letter-spacing:.06em;
+    box-shadow:0 2px 8px rgba(212,160,23,.45);
+}
+html[data-theme="dark"] .vip-switch-box { background:linear-gradient(135deg,rgba(212,160,23,.16),rgba(212,160,23,.06)); border-color:rgba(212,160,23,.55); }
+html[data-theme="dark"] .vip-switch-box .form-check-label,
+html[data-theme="dark"] .vip-switch-box small { color:#f5d76e; }
+</style>
 {% endblock %}

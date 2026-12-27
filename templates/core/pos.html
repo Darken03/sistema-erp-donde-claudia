@@ -362,6 +362,13 @@
 .cobrar-sub { font-size:11.5px; color:var(--ink-3); font-family:var(--font-mono); }
 .cobrar-mono { font-family:var(--font-mono); }
 .cobrar-st { font-size:13.5px; font-weight:700; font-family:var(--font-mono); text-align:right; }
+.cobrar-qty { display:inline-flex; align-items:center; gap:6px; margin-top:5px; }
+.cobrar-qty button { width:26px; height:24px; border:1px solid var(--line); border-radius:7px;
+  background:var(--surface); color:var(--ink-2); font-size:14px; font-weight:700;
+  cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0; }
+.cobrar-qty button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); background:var(--accent-tint); }
+.cobrar-qty button.del:hover { border-color:var(--danger); color:var(--danger); background:var(--danger-soft); }
+.cobrar-qty .cobrar-mono { font-family:var(--font-mono); font-size:13px; font-weight:700; min-width:34px; text-align:center; }
 .cobrar-total { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-top:1px solid var(--line); background:var(--bg); }
 .cobrar-total .tll { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-3); }
 .cobrar-total .tvl { font-size:22px; font-weight:800; font-family:var(--font-mono); color:var(--accent); }
@@ -415,7 +422,25 @@ html[data-theme="dark"] .pill-trans { background:rgba(14,165,233,.18); color:#7d
 .deu-item:hover { background:var(--accent-tint); }
 .deu-item.active { background:var(--accent-tint); box-shadow:inset 3px 0 0 var(--accent); }
 .deu-item .saldo { margin-left:auto; font-family:var(--font-mono); font-weight:700; white-space:nowrap; }
+/* ===== Deudores VIP: tarjeta dorada para identificarlos rápido ===== */
+.deu-item.vip { background:linear-gradient(135deg,#fff9e0,#fdf0c0); border-bottom-color:#f1d38a; }
+.deu-item.vip strong::after { content:' 👑'; }
+.deu-item.vip:hover, .deu-item.vip.active { background:linear-gradient(135deg,#fdf3cd,#f7e39a); box-shadow:inset 3px 0 0 #d4a017; }
+.deu-item.vip .saldo { color:#8a6a12 !important; }
 .deu-selected { display:flex; align-items:center; gap:10px; background:var(--success-soft); border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:8px; }
+.deu-selected.vip { background:linear-gradient(135deg,#fdf3cd,#f7dd8a); border:1.5px solid #d4a017; box-shadow:0 3px 14px rgba(212,160,23,.35); }
+.deu-selected.vip strong::after { content:' 👑 VIP'; color:#8a6a12; font-size:12px; vertical-align:middle; }
+.deu-selected.vip #deudaSelSaldo { color:#8a6a12 !important; }
+.deu-chip-deudor.vip { background:linear-gradient(135deg,#fdf3cd,#f7dd8a) !important; border:1.5px solid #d4a017 !important; }
+.deu-chip-deudor.vip strong::after { content:' 👑'; }
+.deu-vip-tag { display:none; align-items:center; gap:4px; height:26px; padding:0 10px; border-radius:8px;
+  font-size:11px; font-weight:800; color:#4a3606; white-space:nowrap;
+  background:linear-gradient(135deg,#f5c518,#d4a017); box-shadow:0 2px 10px rgba(212,160,23,.4); }
+.deu-vip-tag.on { display:inline-flex; }
+.deu-vip-tag small { font-weight:700; opacity:.85; }
+html[data-theme="dark"] .deu-item.vip { background:linear-gradient(135deg,rgba(212,160,23,.22),rgba(212,160,23,.08)); }
+html[data-theme="dark"] .deu-item.vip:hover, html[data-theme="dark"] .deu-item.vip.active { background:linear-gradient(135deg,rgba(212,160,23,.32),rgba(212,160,23,.14)); }
+html[data-theme="dark"] .deu-selected.vip, html[data-theme="dark"] .deu-chip-deudor.vip { background:linear-gradient(135deg,rgba(212,160,23,.3),rgba(212,160,23,.12)) !important; }
 .deu-newbox { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; }
 .deu-tipo { flex:1; height:38px; border:1.5px solid var(--line); background:var(--surface); color:var(--ink-2); border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; }
 .deu-tipo.active { border-color:var(--accent); background:var(--accent-tint); color:var(--accent); }
@@ -764,7 +789,7 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
 </div></div></div>
 
 <!-- Modal Deudas: PASO 1 selección de deudor / PASO 2 mini-POS -->
-<script id="posDeudaProductos" type="application/json">[{% for p in productos %}{"id":{{ p.id }},"codigo":"{{ p.codigo|escapejs }}","nombre":"{{ p.nombre|escapejs }}","precio":{{ p.precio_venta }},"stock":{{ p.stock }},"presentaciones":[{% for pr in p.presentaciones.all %}{% if pr.activo %}{"id":{{ pr.id }},"nombre":"{{ pr.nombre|escapejs }}","factor":"{{ pr.factor }}","precio":"{{ pr.precio }}","def":{% if pr.es_default %}1{% else %}0{% endif %}}{% if not forloop.last %},{% endif %}{% endif %}{% endfor %}]}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+<script id="posDeudaProductos" type="application/json">[{% for p in productos %}{"id":{{ p.id }},"codigo":"{{ p.codigo|escapejs }}","nombre":"{{ p.nombre|escapejs }}","precio":{{ p.precio_venta }},"costo":{{ p.precio_compra }},"stock":{{ p.stock }},"presentaciones":[{% for pr in p.presentaciones.all %}{% if pr.activo %}{"id":{{ pr.id }},"nombre":"{{ pr.nombre|escapejs }}","factor":"{{ pr.factor }}","precio":"{{ pr.precio }}","def":{% if pr.es_default %}1{% else %}0{% endif %}}{% if not forloop.last %},{% endif %}{% endif %}{% endfor %}]}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
 <div class="modal fade" id="registrarDeudaModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
   <div class="modal-header"><h5 class="modal-title"><i class="bi bi-cash-coin me-2"></i>Deudas</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body" id="deuStep1" style="max-height:70vh;overflow-y:auto;">
@@ -798,9 +823,10 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
   <div class="modal-body p-0 deu-step2-content" id="deuStep2" style="display:none;">
     <div class="deu-step2-bar">
       <button type="button" class="btn btn-outline-secondary btn-sm" id="deuVolverBtn"><i class="bi bi-chevron-left"></i> Deudores</button>
-      <div class="deu-chip-deudor flex-grow-1">
+      <div class="deu-chip-deudor flex-grow-1" id="deuChipDeudor">
         <div class="min-w-0"><strong id="deuStep2Nombre" class="d-block text-truncate"></strong><small class="text-muted">SALDO: <span class="mono" id="deuStep2Saldo"></span></small></div>
       </div>
+      <span class="deu-vip-tag" id="deuVipTag" title="Las deudas de productos se cobran al costo">👑 VIP <small>· al costo</small></span>
       <button type="button" class="deu-step2-btn" id="deuDineroBtn"><i class="bi bi-cash"></i> Dinero</button>
       <button type="button" class="deu-step2-btn" id="deuProductosBtn"><i class="bi bi-box-seam"></i> Productos</button>
       <button type="button" class="deu-step2-btn" id="deuCobrarBtn" style="border-color:var(--success);color:var(--success-dark);"><i class="bi bi-cash-coin"></i> Cobrar</button>
@@ -1216,7 +1242,9 @@ function renderCart(){
     setTxt('totalDisplay', SIMBOLO + '0'); setTxt('totalDisplayM', SIMBOLO + '0'); setTxt('totalDisplayBar', SIMBOLO + '0');
     const bc0 = $('btnClear'); if (bc0) bc0.disabled = true;
     btns.forEach(b=>{ if(b) b.disabled = true; });
-    calcularResumen(); empujarMostrador(); return;
+    calcularResumen(); empujarMostrador();
+    if (cobroModalVisible()) renderCobroCart();
+    return;
   }
   let html = '', total = 0;
   cart.forEach((item, i) => {
@@ -1244,6 +1272,8 @@ function renderCart(){
   const bc1 = $('btnClear'); if (bc1) bc1.disabled = false;
   calcularResumen();
   empujarMostrador();
+  // Modal de cobro abierto: reflejar cantidades/total al instante.
+  if (cobroModalVisible()) renderCobroCart();
 }
 
 /* ---------- montos / numpad ---------- */
@@ -1259,12 +1289,18 @@ function renderCobroCart(){
     setTxt('cobroCount','0'); setTxt('cobroTotal', money(0)); return;
   }
   let html = '', total = 0;
-  cart.forEach(item => {
+  cart.forEach((item, i) => {
     const st = item.precio * item.cantidad; total += st;
     const thumb = item.imagen ? '<img src="'+esc(item.imagen)+'" alt="">' : esc(initials(item.nombre));
+    // Mismos controles y validaciones que el carrito: updateQty/removeFromCart
+    // (pasos de 0.5 en fraccionados, tope de stock, enteros, quitar al llegar a 0).
     html += '<div class="cobrar-row"><div class="cobrar-thumb">'+thumb+'</div>'
       + '<div style="min-width:0;"><div class="cobrar-nm">'+esc(item.nombre)+'</div>'
-      + '<div class="cobrar-sub">'+posFmtQty(item.cantidad)+' × '+money(item.precio)+(item.presentacion_nombre ? ' · '+esc(item.presentacion_nombre) : '')+'</div></div>'
+      + '<div class="cobrar-sub">'+posFmtQty(item.cantidad)+' × '+money(item.precio)+(item.presentacion_nombre ? ' · '+esc(item.presentacion_nombre) : '')+'</div>'
+      + '<div class="cobrar-qty"><button type="button" onclick="updateQty('+i+',-1)" title="Disminuir">−</button>'
+      + '<span class="cobrar-mono">'+posFmtQty(item.cantidad)+'</span>'
+      + '<button type="button" onclick="updateQty('+i+',1)" title="Aumentar">+</button>'
+      + '<button type="button" class="del" onclick="removeFromCart('+i+')" title="Quitar"><i class="bi bi-x-lg"></i></button></div></div>'
       + '<div class="cobrar-st">'+money(st)+'</div></div>';
   });
   box.innerHTML = html;
@@ -1743,7 +1779,7 @@ async function cargarDeudores(){
     const j = await r.json();
     const list = (j.deudores || []);
     $('deudaLista').innerHTML = list.map(d=>
-      '<button type="button" class="deu-item" data-id="'+d.id+'">'
+      '<button type="button" class="deu-item'+(d.es_vip?' vip':'')+'" data-id="'+d.id+'"'+(d.es_vip?' title="Deudor VIP: las deudas de productos se cobran al costo"':'')+'>'
       + '<span><strong>'+esc(d.nombre_display || d.nombre_completo)+'</strong><br><small class="text-muted mono">'+esc(d.ci || 'sin CI')+'</small></span>'
       + '<span class="saldo '+(Number(d.saldo)>0?'text-danger':'text-success')+'">$'+Math.round(Number(d.saldo))+'</span></button>'
     ).join('') || '<div class="p-2 text-center text-muted small">Sin resultados</div>';
@@ -1752,6 +1788,14 @@ async function cargarDeudores(){
       if (deuSelec && Number(b.dataset.id) === Number(deuSelec.id)) b.classList.add('active');
     });
   } catch(e){}
+}
+
+/* VIP: pinta la tarjeta del deudor seleccionado en dorado y avisa en el paso 2. */
+function deuAplicarVip(){
+  const vip = !!(deuSelec && deuSelec.es_vip);
+  const sel = $('deudaSelBox'); if (sel) sel.classList.toggle('vip', vip);
+  const chip = $('deuChipDeudor'); if (chip) chip.classList.toggle('vip', vip);
+  const tag = $('deuVipTag'); if (tag) tag.classList.toggle('on', vip);
 }
 
 async function seleccionarDeudor(id, silencioso){
@@ -1769,6 +1813,8 @@ async function seleccionarDeudor(id, silencioso){
     setTxt('deuStep2Nombre', d.nombre_display || d.nombre_completo);
     setTxt('deuStep2Saldo', money(d.saldo));
     if ($('deuStep2Saldo')) $('deuStep2Saldo').className = 'mono ' + (Number(d.saldo) > 0 ? 'text-danger' : 'text-success');
+    deuAplicarVip();
+    if (d.es_vip) toast('Deudor VIP: las deudas de productos se cobran al costo', 'info');
     $('deudaLista').querySelectorAll('.deu-item').forEach(b=>{
       b.classList.toggle('active', Number(b.dataset.id) === Number(id));
     });
@@ -1902,6 +1948,15 @@ function deuMaxQty(stock, factor){
   return f > 0 ? Math.floor((parseFloat(stock)||0) / f * 1000) / 1000 : 0;
 }
 function deuFindProd(id){ return (deuProductos || []).find(x=>String(x.id)===String(id)); }
+function deuEsVip(){ return !!(deuSelec && deuSelec.es_vip); }
+/* VIP: el precio de la línea es el COSTO del producto (precio de compra
+   por unidad base x factor de la presentación), igual que el servidor. */
+function deuPrecioLinea(p, pr){
+  if (deuEsVip()){
+    return Math.round((parseFloat(p.costo) || 0) * (parseFloat(pr.factor) || 1));
+  }
+  return Math.round(parseFloat(pr.precio) || 0);
+}
 
 function deuAddProducto(pId){
   const p = deuFindProd(pId);
@@ -1920,14 +1975,14 @@ function deuAddProducto(pId){
     deuCarrito.push({
       id: p.id, codigo: p.codigo, nombre: p.nombre,
       presId: presId, presNombre: pr.nombre,
-      cantidad: 1, precio: parseFloat(pr.precio) || 0,
+      cantidad: 1, precio: deuPrecioLinea(p, pr),
       factor: factor, stock: stock,
       presentaciones: (p.presentaciones || []).slice()
     });
     // si no hay presentaciones, asegurar Unidad
     const last = deuCarrito[deuCarrito.length-1];
     if (!last.presentaciones || !last.presentaciones.length){
-      last.presentaciones = [{id:null, nombre:'Unidad', factor:1, precio: (p.precio || 0), def:1}];
+      last.presentaciones = [{id:null, nombre:'Unidad', factor:1, precio: deuPrecioLinea(p, {factor:1, precio:(p.precio || 0)}), def:1}];
     }
   }
   if ($('deuProdSearch')) $('deuProdSearch').value = '';
@@ -1947,11 +2002,12 @@ function deuRenderListaProductos(q){
   const fmtS = v => { const r = Math.round((parseFloat(v) || 0) * 1000) / 1000; return (r % 1 === 0) ? String(Math.round(r)) : String(r); };
   box.innerHTML = vis.map(p => {
     const np = (p.presentaciones && p.presentaciones.length) ? p.presentaciones.length + ' pres.' : 'unidad';
+    const precioLista = deuEsVip() ? Math.round(Number(p.costo) || 0) : Math.round(Number(p.precio) || 0);
     return '<button type="button" class="deu-prod-opt" data-id="' + p.id + '">'
       + '<span class="ini">' + esc(ini(p.nombre)) + '</span>'
       + '<span class="flex-grow-1 min-w-0"><span class="nm d-block text-truncate">' + esc(p.nombre) + '</span>'
-      + '<span class="cd">' + esc(p.codigo) + ' · Stock ' + esc(fmtS(p.stock)) + ' · ' + esc(np) + '</span></span>'
-      + '<span class="pr">' + SIMBOLO + Math.round(Number(p.precio)) + '</span></button>';
+      + '<span class="cd">' + esc(p.codigo) + ' · Stock ' + esc(fmtS(p.stock)) + ' · ' + esc(np) + (deuEsVip() ? ' · <b>costo</b>' : '') + '</span></span>'
+      + '<span class="pr">' + SIMBOLO + precioLista + '</span></button>';
   }).join('');
   box.querySelectorAll('.deu-prod-opt').forEach(b=>{
     b.onclick = ()=> deuAddProducto(b.getAttribute('data-id'));
@@ -2018,7 +2074,7 @@ function deuChangePres(idx, presId){
   l.presId = (pr.id == null ? null : pr.id);
   l.presNombre = pr.nombre;
   l.factor = parseFloat(pr.factor) || 1;
-  l.precio = parseFloat(pr.precio) || 0;
+  l.precio = (p ? deuPrecioLinea(p, pr) : Math.round(parseFloat(pr.precio) || 0));
   if (l.cantidad * l.factor > l.stock + 1e-9){
     l.cantidad = deuMaxQty(l.stock, l.factor);
     toast('Cantidad ajustada al stock disponible','warning');
@@ -2162,6 +2218,7 @@ async function liquidarDeudaPOS(){
 
 function deuResetAll(){
   deuSelec = null;
+  deuAplicarVip();
   deuCarrito = [];
   deuDineros = [];
   if ($('deudaSelBox')) $('deudaSelBox').style.display = 'none';
@@ -2182,7 +2239,7 @@ function deuResetAll(){
 let deuTimer = null;
 if ($('deudaBuscar')) $('deudaBuscar').addEventListener('input', ()=>{ clearTimeout(deuTimer); deuTimer = setTimeout(cargarDeudores, 250); });
 
-if ($('deudaSelX')) $('deudaSelX').onclick = ()=>{ deuSelec = null; if ($('deudaSelBox')) $('deudaSelBox').style.display = 'none'; if ($('deuContinuar')) $('deuContinuar').disabled = true; renderPendientes(); };
+if ($('deudaSelX')) $('deudaSelX').onclick = ()=>{ deuSelec = null; deuAplicarVip(); if ($('deudaSelBox')) $('deudaSelBox').style.display = 'none'; if ($('deuContinuar')) $('deuContinuar').disabled = true; renderPendientes(); };
 
 if ($('deudaNuevoBtn')) $('deudaNuevoBtn').onclick = ()=>{ const b = $('deudaNuevoBox'); if (!b) return; b.style.display = (b.style.display === 'none' || b.style.display === '') ? '' : 'none'; };
 if ($('deudaNewGuardar')) $('deudaNewGuardar').onclick = crearDeudorPOS;

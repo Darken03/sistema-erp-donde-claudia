@@ -5219,7 +5219,13 @@ def _crear_deuda(deudor, tipo, usuario, monto=None, producto=None, cantidad=1, m
         if pres is None:
             pres = producto.presentacion_default()
         factor = pres.factor if pres else Decimal('1')
-        precio = pres.precio if pres else producto.precio_venta
+        if deudor.es_vip:
+            # Deudor VIP: la deuda se valoriza al COSTO del producto
+            # (precio de compra por unidad base x factor de la presentación),
+            # no al precio de venta. Las deudas anteriores no se tocan.
+            precio = ((producto.precio_compra or Decimal('0')) * factor).quantize(Decimal('0.01'))
+        else:
+            precio = pres.precio if pres else producto.precio_venta
         if not producto.permite_decimal and cantidad != cantidad.to_integral_value():
             raise ValueError(f'{producto.nombre} solo admite unidades enteras.')
         cantidad_base = (cantidad * factor).quantize(Decimal('0.001'))
@@ -5386,7 +5392,8 @@ def deudor_crear(request):
             messages.error(request, 'Ya existe un deudor con esa CI.')
             return redirect('core:deudor_crear')
 
-        deudor = Deudor.objects.create(nombre=nombre, alias=alias, apellido=apellido, ci=ci, telefono=telefono)
+        deudor = Deudor.objects.create(nombre=nombre, alias=alias, apellido=apellido, ci=ci, telefono=telefono,
+                                   es_vip=request.POST.get('es_vip') == 'on')
         messages.success(request, f'Deudor {deudor.nombre_display} registrado.')
         return redirect('core:deudor_detalle', pk=deudor.pk)
 
@@ -5419,6 +5426,7 @@ def deudor_editar(request, pk):
         deudor.apellido = apellido
         deudor.ci = ci
         deudor.telefono = telefono
+        deudor.es_vip = request.POST.get('es_vip') == 'on'
         deudor.save()
         messages.success(request, 'Deudor actualizado.')
         return redirect('core:deudor_detalle', pk=pk)
@@ -5964,6 +5972,7 @@ def pos_deudores(request):
             'nombre_display': d.nombre_display,
             'ci': d.ci or '',
             'telefono': d.telefono or '',
+            'es_vip': d.es_vip,
             'saldo': str(saldo_deudor(d)),
         })
     return JsonResponse({'deudores': data})
@@ -6000,6 +6009,7 @@ def pos_deudor_detalle(request, pk):
         'alias': deudor.alias,
         'nombre_display': deudor.nombre_display,
         'ci': deudor.ci or '',
+        'es_vip': deudor.es_vip,
         'saldo': str(sum((Decimal(i['saldo']) for i in items), Decimal('0'))),
         'deudas': items,
     })
