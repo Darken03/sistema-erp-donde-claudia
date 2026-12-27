@@ -50,6 +50,8 @@ class MostradorCarruselTest(TestCase):
         self.assertContains(r, 'id="carouselBox"')
         self.assertContains(r, 'id="carouselTrack"')
         self.assertContains(r, 'IDLE_MS = 30000')
+        self.assertContains(r, 'carousel-mode')
+        self.assertNotIn('unaVuelta + unaVuelta', html)
         self.assertIn(reverse('core:mostrador_carrusel'), html)
         self.assertContains(r, 'data-festivo="navidad"')
 

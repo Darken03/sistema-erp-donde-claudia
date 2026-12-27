@@ -68,15 +68,6 @@
                             {{ form.unidad_medida }}
                             {% if form.unidad_medida.errors %}<div class="text-danger small mt-1">{{ form.unidad_medida.errors.0 }}</div>{% endif %}
                         </div>
-                        <div class="col-12">
-                            <div class="form-check form-switch bg-light rounded-3 p-3">
-                                {{ form.en_carrusel }}
-                                <label class="form-check-label fw-semibold" for="{{ form.en_carrusel.id_for_label }}">
-                                    <i class="bi bi-arrow-repeat me-1"></i> Carrusel del mostrador
-                                </label>
-                                <div class="form-text">{{ form.en_carrusel.help_text }}</div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -280,6 +271,17 @@
                         <small class="text-muted">Si se desactiva, no aparece en el POS.</small>
                     </div>
                     {% if form.activo.errors %}<div class="text-danger small mt-1">{{ form.activo.errors.0 }}</div>{% endif %}
+                    <hr class="my-3">
+                    <div class="form-switch-box">
+                        <div class="form-check form-switch m-0">
+                            {{ form.en_carrusel }}
+                            <label class="form-check-label" for="{{ form.en_carrusel.id_for_label }}">
+                                <i class="bi bi-arrow-repeat me-1"></i> Carrusel del mostrador
+                            </label>
+                        </div>
+                        <small class="text-muted">Se muestra en el mostrador tras 30 s sin productos en el carrito.</small>
+                    </div>
+                    {% if form.en_carrusel.errors %}<div class="text-danger small mt-1">{{ form.en_carrusel.errors.0 }}</div>{% endif %}
                 </div>
             </div>
         </div>

@@ -199,9 +199,10 @@
   .carousel-viewport { overflow:hidden; border-radius:22px;
     mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent); }
-  .carousel-track { display:flex; gap:20px; width:max-content; animation:marquee 34s linear infinite; }
+  .carousel-track { display:flex; gap:20px; width:max-content;
+    animation:marquee var(--dur,30s) ease-in-out infinite alternate; }
   .carousel-viewport:hover .carousel-track { animation-play-state:paused; }
-  @keyframes marquee { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+  @keyframes marquee { from { transform:translateX(0); } to { transform:translateX(calc(-1 * var(--shift,0px))); } }
   .car-card {
     width:240px; flex-shrink:0; border-radius:20px; overflow:hidden; text-align:center;
     background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
@@ -219,6 +220,37 @@
     background:linear-gradient(135deg,#fde68a,#fbbf24); color:#1f1f2c; font-variant-numeric:tabular-nums;
     box-shadow:0 4px 16px -4px rgba(251,191,36,.6); }
   .car-tag { display:block; margin-top:8px; font-size:11px; opacity:.6; }
+
+  /* ===== Modo reposo: carrusel ocupa TODA la pantalla ===== */
+  body.carousel-mode .cd-header,
+  body.carousel-mode .cd-footer,
+  body.carousel-mode .empty,
+  body.carousel-mode #itemsBox,
+  body.carousel-mode .thanks { display:none !important; }
+  body.carousel-mode .cd-content {
+    flex:1; padding:0; align-items:center; justify-content:center; overflow:hidden;
+  }
+  body.carousel-mode .cd-scroll {
+    flex:1; display:flex; align-items:center; justify-content:center;
+    overflow:hidden; padding:0;
+  }
+  body.carousel-mode .carousel-box {
+    display:block; width:100%; margin:0; animation:carouselIn .9s ease-out;
+  }
+  body.carousel-mode .carousel-head {
+    justify-content:center; flex-direction:column; gap:8px; margin-bottom:34px;
+  }
+  body.carousel-mode .carousel-head h3 { font-size:clamp(28px,4vw,46px); letter-spacing:-.5px; }
+  body.carousel-mode .carousel-head .hint { font-size:15px; opacity:.75; }
+  body.carousel-mode .carousel-track { gap:28px; }
+  body.carousel-mode .car-card { width:clamp(240px,22vw,320px); border-radius:26px; }
+  body.carousel-mode .car-img { height:clamp(180px,24vh,260px); }
+  body.carousel-mode .car-img .noimg { font-size:74px; }
+  body.carousel-mode .car-body { padding:18px 18px 24px; }
+  body.carousel-mode .car-cat { font-size:12px; }
+  body.carousel-mode .car-name { font-size:clamp(17px,1.6vw,22px); min-height:56px; }
+  body.carousel-mode .car-price { font-size:clamp(22px,2vw,30px); padding:6px 20px; }
+  body.carousel-mode .car-tag { font-size:12px; }
 
   @media (max-width:768px) {
     .cd-header { flex-wrap:wrap; justify-content:center; text-align:center; padding:16px; gap:12px; }
@@ -319,7 +351,10 @@
   /* Carrusel de productos marcados por el admin (al azar, en bucle) */
   function pintarCarrusel(productos){
     if (!productos || !productos.length){
-      carouselBox.classList.remove('show'); carouselOn = false; return;
+      carouselBox.classList.remove('show');
+      document.body.classList.remove('carousel-mode');
+      carouselOn = false;
+      return;
     }
     var unaVuelta = productos.map(function(p){
       var img = p.imagen
@@ -334,8 +369,13 @@
         + '<span class="car-tag">' + esc(p.etiqueta || 'Unidad') + '</span>'
         + '</div></div>';
     }).join('');
-    // Duplicar para que el bucle sea continuo (translateX -50%).
-    carouselTrack.innerHTML = unaVuelta + unaVuelta;
+    // Cada producto aparece UNA SOLA VEZ: el desplazamiento se calcula
+    // según el ancho real de la pista y va y viene suavemente (alternate).
+    carouselTrack.innerHTML = unaVuelta;
+    var viewport = carouselTrack.parentElement;
+    var shift = Math.max(0, carouselTrack.scrollWidth - viewport.clientWidth);
+    carouselTrack.style.setProperty('--shift', shift + 'px');
+    carouselTrack.style.setProperty('--dur', Math.max(14, shift / 38) + 's');
     carouselTrack.style.animation = 'none';
     void carouselTrack.offsetWidth;
     carouselTrack.style.animation = '';
@@ -352,6 +392,7 @@
   function setCarousel(on){
     if (on === carouselOn) return;
     carouselOn = on;
+    document.body.classList.toggle('carousel-mode', on);
     carouselBox.classList.toggle('show', on);
     if (on){
       if (carouselData) pintarCarrusel(carouselData);
@@ -503,6 +544,9 @@
   poll();
   setInterval(poll, 1000);
   setInterval(revisarReposo, 1000);
+  window.addEventListener('resize', function(){
+    if (carouselOn && carouselData) pintarCarrusel(carouselData);
+  });
 })();
 </script>
 </body>
