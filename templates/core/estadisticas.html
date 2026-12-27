@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Estadísticas - BizMaster{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h2 class="mb-0"><i class="bi bi-graph-up-arrow me-2"></i>Estadísticas</h2>
+    <span class="text-muted small">Últimos 30 días · actualizado ahora</span>
+</div>
+
+<!-- ===== Tarjetas de resumen ===== -->
+<div class="row g-3 mb-4" id="resumenRow"></div>
+
+<!-- ===== Gráficas ===== -->
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title mb-3"><i class="bi bi-cash-stack me-1" style="color:var(--accent);"></i>Ventas por día</h5>
+                <canvas id="chVentasDia" height="120"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title mb-3"><i class="bi bi-people me-1" style="color:var(--accent);"></i>Visitas de la tienda</h5>
+                <canvas id="chVisitas" height="120"></canvas>
+                <div class="text-muted small mt-2">Línea sólida: visitantes únicos por día · Línea punteada: páginas vistas</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title mb-3"><i class="bi bi-credit-card me-1" style="color:var(--accent);"></i>Métodos de pago</h5>
+                <div class="d-flex justify-content-center"><div style="max-width:240px; width:100%;"><canvas id="chMetodos"></canvas></div></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title mb-3"><i class="bi bi-clock me-1" style="color:var(--accent);"></i>Horas pico de venta</h5>
+                <canvas id="chHoras" height="130"></canvas>
+                <div class="text-muted small mt-2">Cantidad de ventas según la hora del día</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title mb-3"><i class="bi bi-box-seam me-1" style="color:var(--accent);"></i>Productos más vendidos</h5>
+                <canvas id="chTopProductos" height="220"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title mb-3"><i class="bi bi-eye me-1" style="color:var(--accent);"></i>Más consultados en la tienda</h5>
+                <canvas id="chConsultados" height="220"></canvas>
+                <div class="text-muted small mt-2">Aperturas del detalle del producto en la vitrina</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3"><i class="bi bi-person-check me-1" style="color:var(--accent);"></i>Ventas por cajero</h5>
+                <canvas id="chCajeros" height="110"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ datos|json_script:"stats-json" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  var D = JSON.parse(document.getElementById('stats-json').textContent);
+  var oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  var ink = getComputedStyle(document.documentElement).getPropertyValue('--ink-2') || '#54546a';
+  var linea = oscuro ? 'rgba(255,255,255,.08)' : 'rgba(20,20,40,.08)';
+  Chart.defaults.color = ink;
+  Chart.defaults.font.family = "'Inter',sans-serif";
+  Chart.defaults.borderColor = linea;
+  var A = '#6f53d9', A2 = '#8a6cf0', S = '#2fae5e', W = '#fbbf24', R = '#d64545', B = '#0369a1';
+
+  function linea_(id, labels, datasets, opts){
+    new Chart(document.getElementById(id), Object.assign({
+      type: 'line',
+      data: { labels: labels, datasets: datasets },
+      options: Object.assign({
+        responsive: true, maintainAspectRatio: true,
+        interaction: { intersect: false, mode: 'index' },
+        plugins: { legend: { display: datasets.length > 1, labels: { boxWidth: 12 } } },
+        scales: { y: { beginAtZero: true, grid: { color: linea } }, x: { grid: { display: false } } }
+      }, opts || {})
+    }, {}));
+  }
+  function barras_(id, labels, data, color, horizontal){
+    new Chart(document.getElementById(id), {
+      type: 'bar',
+      data: { labels: labels, datasets: [{ data: data, backgroundColor: color, borderRadius: 6, maxBarThickness: horizontal ? 18 : 42 }] },
+      options: {
+        indexAxis: horizontal ? 'y' : 'x',
+        responsive: true, maintainAspectRatio: true,
+        plugins: { legend: { display: false } },
+        scales: horizontal
+          ? { y: { grid: { display: false } }, x: { beginAtZero: true, grid: { color: linea } } }
+          : { y: { beginAtZero: true, grid: { color: linea } }, x: { grid: { display: false } } }
+      }
+    });
+  }
+
+  linea_('chVentasDia', D.dias, [
+    { label: 'Ventas ($)', data: D.ventas_dia, borderColor: A, backgroundColor: 'rgba(111,83,217,.12)', fill: true, tension: .35, borderWidth: 2 }
+  ]);
+  linea_('chVisitas', D.dias, [
+    { label: 'Visitantes', data: D.visitantes_dia, borderColor: S, backgroundColor: 'rgba(47,174,94,.12)', fill: true, tension: .35, borderWidth: 2 },
+    { label: 'Páginas vistas', data: D.vistas_dia, borderColor: A2, borderDash: [5,4], tension: .3, borderWidth: 2, pointRadius: 0 }
+  ]);
+
+  new Chart(document.getElementById('chMetodos'), {
+    type: 'doughnut',
+    data: { labels: D.metodos.map(function(m){ return m[0]; }),
+            datasets: [{ data: D.metodos.map(function(m){ return m[1]; }),
+                         backgroundColor: [S, B, W], borderWidth: 0 }] },
+    options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } }
+  });
+
+  barras_('chHoras', Array.from({length: 24}, function(_, i){ return String(i).padStart(2, '0') + 'h'; }), D.ventas_hora, A);
+  barras_('chTopProductos', D.top_productos.map(function(t){ return t.nombre; }),
+          D.top_productos.map(function(t){ return t.monto; }), A2, true);
+  barras_('chConsultados', D.top_consultados.map(function(t){ return t[0]; }),
+          D.top_consultados.map(function(t){ return t[1]; }), W, true);
+  barras_('chCajeros', D.top_cajeros.map(function(t){ return t[0]; }),
+          D.top_cajeros.map(function(t){ return t[1]; }), S);
+
+  /* ===== Tarjetas de resumen ===== -->
+  var R = D.resumen, SIMB = '$';
+  var tarjetas = [
+    ['ventas_hoy', 'Ventas de hoy', 'bi-cash-coin', A],
+    ['ventas_mes', 'Ventas del mes', 'bi-calendar-check', S],
+    ['ticket_promedio', 'Ticket promedio', 'bi-receipt', B],
+    ['visitantes_hoy', 'Visitantes hoy', 'bi-people', A2],
+    ['productos_activos', 'Productos activos', 'bi-box-seam', S],
+    ['agotados', 'Agotados', 'bi-exclamation-triangle', R],
+    ['deudores', 'Deudores', 'bi-person-lines-fill', W],
+    ['deudas_pendientes', 'Deudas pendientes', 'bi-cash-stack', R],
+    ['fondo_proveedor', 'Fondo proveedor', 'bi-piggy-bank', S],
+  ];
+  document.getElementById('resumenRow').innerHTML = tarjetas.map(function(t){
+    var v = t[0] in R ? R[t[0]] : R[t[0]];
+    var num = (typeof v === 'number' && (t[0].indexOf('ventas') === 0 || t[0] === 'ticket_promedio' || t[0] === 'deudas_pendientes' || t[0] === 'fondo_proveedor')) ? SIMB + Math.round(v).toLocaleString('es') : v;
+    return '<div class="col-6 col-md-4 col-xl-2"><div class="card border-0 shadow-sm h-100">' +
+      '<div class="card-body p-3 d-flex align-items-center gap-2">' +
+      '<span class="sic" style="width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:17px;background:' + t[3] + '22;color:' + t[3] + '"><i class="bi ' + t[2] + '"></i></span>' +
+      '<div class="min-w-0"><div style="font-size:17px;font-weight:800;font-family:var(--font-mono,monospace);">' + num + '</div>' +
+      '<div class="text-muted" style="font-size:11px;">' + t[1] + '</div></div></div></div></div>';
+  }).join('');
+})();
+</script>
+{% endblock %}

@@ -267,6 +267,26 @@ class CategoriaTienda(models.Model):
         return self.nombre
 
 
+class VisitaTienda(models.Model):
+    """Visita a las páginas PÚBLICAS (vitrina /store, apps, detalle de
+    producto en el modal). Una fila por vista de página; ``clave`` es un
+    hash de IP+agente para contar visitantes únicos SIN guardar la IP.
+    Las de ``pagina='producto:<id>'`` son consultas al detalle del modal.
+    """
+    fecha = models.DateField(db_index=True)
+    pagina = models.CharField(max_length=60, db_index=True)
+    clave = models.CharField(max_length=40, db_index=True)
+    hora = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Visita a la tienda'
+        verbose_name_plural = 'Visitas a la tienda'
+        ordering = ['-hora']
+
+    def __str__(self):
+        return f'{self.pagina} · {self.fecha}'
+
+
 class Producto(models.Model):
     UNIDADES_MEDIDA = [
         ('kg', 'Kilogramos (Kg)'),

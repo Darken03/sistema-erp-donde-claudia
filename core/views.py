@@ -22,7 +22,7 @@ except Exception:  # entorno sin deps PDF completas: se importa lazy al generar
     pisa = None
 from io import BytesIO
 from .models import (
-    Producto, Categoria, CategoriaTienda, Venta, DetalleVenta, PerfilUsuario, Empleado, Turno, Gasto, EntradaProducto, RetiroDonacion, InventarioDiario, MovimientoInventario, Deuda, Deudor, AbonoDeuda, MostradorEstado,
+    Producto, Categoria, CategoriaTienda, VisitaTienda, Venta, DetalleVenta, PerfilUsuario, Empleado, Turno, Gasto, EntradaProducto, RetiroDonacion, InventarioDiario, MovimientoInventario, Deuda, Deudor, AbonoDeuda, MostradorEstado,
     fmt_cantidad_unidad, ArqueoTurno, ConteoCiego, ConteoCiegoLinea,
     DENOMINACIONES_CUP, DENOMINACIONES_CUP_VALOR,
     GananciaDiaria, BonoCajeraDiario,
@@ -1259,6 +1259,8 @@ def apps_cliente(request):
 
     Sin login. Lista los APK subidos a media/apps/cliente/.
     """
+    from .visitas import registrar_visita
+    registrar_visita(request, 'apps')
     from django.urls import reverse as _reverse
     apks = _listar_apks(APPS_TIPO_CLIENTE)
     for app in apks:
@@ -1322,6 +1324,152 @@ def apps_cliente_descargar(request, nombre):
 def apps_admin_descargar(request, nombre):
     """Descarga (admins) de una app interna del negocio."""
     return _servir_apk(request, APPS_TIPO_ADMIN, nombre)
+
+
+# ============================================================
+# ESTADÍSTICAS — ventas, visitas de la tienda y más (con gráficas)
+# ============================================================
+@requiere_admin
+def estadisticas(request):
+    """Panel de estadísticas del negocio (solo admins).
+
+    - Ventas por día / por hora / por método de pago / por cajero.
+    - Top productos vendidos y top consultados en la vitrina.
+    - Visitas de la tienda (visitantes únicos y páginas vistas).
+    - Resumen: hoy, mes, ticket promedio, stock, deudas, fondo.
+    """
+    from .fondo import estado_fondo_proveedor
+
+    tz = timezone.get_current_timezone()
+    hoy = timezone.localdate()
+    dias = []
+    cursor = inicio30 = hoy - timedelta(days=29)
+    while cursor <= hoy:
+        dias.append(cursor)
+        cursor += timedelta(days=1)
+
+    def _rango_dia(d):
+        ini = timezone.make_aware(datetime.combine(d, datetime.min.time()), tz)
+        return ini, ini + timedelta(days=1)
+
+    inicio_rango = _rango_dia(inicio30)[0]
+
+    # ---- Ventas (30 días) ----
+    ventas = list(Venta.objects.filter(
+        fecha_venta__gte=inicio_rango, cancelada=False
+    ).values('fecha_venta', 'total', 'metodo_pago', 'cajero', 'cajero_nombre'))
+
+    def _dia_de(f):
+        try:
+            return timezone.localtime(f).date()
+        except Exception:
+            return hoy
+
+    ventas_dia = {d: Decimal('0') for d in dias}
+    num_dia = {d: 0 for d in dias}
+    ventas_hora = [0] * 24
+    metodos = {'Efectivo': Decimal('0'), 'Transferencia': Decimal('0'), 'Mixto': Decimal('0')}
+    por_cajero = {}
+    usuarios = {u.pk: u for u in User.objects.filter(
+        pk__in={v['cajero'] for v in ventas if v['cajero']})}
+
+    for v in ventas:
+        d = _dia_de(v['fecha_venta'])
+        if d in ventas_dia:
+            ventas_dia[d] += (v['total'] or Decimal('0'))
+            num_dia[d] += 1
+            try:
+                ventas_hora[timezone.localtime(v['fecha_venta']).hour] += 1
+            except Exception:
+                pass
+        clave = dict(Venta.METODOS_PAGO).get(v['metodo_pago'], 'Efectivo')
+        metodos[clave] += (v['total'] or Decimal('0'))
+        nombre = (v['cajero_nombre'] or '').strip()
+        if not nombre and v['cajero'] and v['cajero'] in usuarios:
+            from .models import nombre_usuario
+            nombre = nombre_usuario(usuarios[v['cajero']])
+        nombre = nombre or 'Sin cajero'
+        por_cajero[nombre] = por_cajero.get(nombre, Decimal('0')) + (v['total'] or Decimal('0'))
+
+    top_cajeros = sorted(por_cajero.items(), key=lambda x: -x[1])[:8]
+
+    # ---- Top productos vendidos (30 días) ----
+    top_productos = list(DetalleVenta.objects.filter(
+        venta__fecha_venta__gte=inicio_rango, venta__cancelada=False
+    ).values('producto_id', 'producto__nombre').annotate(
+        unidades=Sum('cantidad'), monto=Sum('subtotal')
+    ).order_by('-monto')[:10])
+
+    # ---- Visitas de la tienda ----
+    visitas = VisitaTienda.objects.filter(fecha__in=dias).exclude(
+        pagina__startswith='producto:')
+    vistas_dia = {d: 0 for d in dias}
+    visitantes_dia = {d: set() for d in dias}
+    for vis in visitas.values('fecha', 'clave'):
+        if vis['fecha'] in vistas_dia:
+            vistas_dia[vis['fecha']] += 1
+            visitantes_dia[vis['fecha']].add(vis['clave'])
+
+    # ---- Top consultados en la vitrina (modal de producto) ----
+    consultas = {}
+    for vis in (VisitaTienda.objects.filter(fecha__in=dias,
+                                            pagina__startswith='producto:')
+                .values('pagina').annotate(n=Count('id'))):
+        try:
+            pid = int(vis['pagina'].split(':', 1)[1])
+        except (ValueError, IndexError):
+            continue
+        consultas[pid] = vis['n']
+    nombres = {p.pk: p.nombre for p in Producto.objects.filter(
+        pk__in=consultas.keys())}
+    top_consultados = sorted(
+        ((nombres.get(pid, f'Producto {pid}'), n) for pid, n in consultas.items()),
+        key=lambda x: -x[1])[:10]
+
+    # ---- Resumen ----
+    hoy_ini, hoy_fin = _rango_dia(hoy)
+    mes_ini, mes_fin = rango_mes_local(hoy)
+    ventas_hoy = Venta.objects.filter(
+        fecha_venta__gte=hoy_ini, fecha_venta__lt=hoy_fin, cancelada=False)
+    ventas_mes = Venta.objects.filter(
+        fecha_venta__gte=mes_ini, fecha_venta__lt=mes_fin, cancelada=False)
+    total_hoy = ventas_hoy.aggregate(t=Sum('total'))['t'] or Decimal('0')
+    total_mes = ventas_mes.aggregate(t=Sum('total'))['t'] or Decimal('0')
+    n_mes = ventas_mes.count()
+    visitas_hoy_n = VisitaTienda.objects.filter(
+        fecha=hoy).exclude(pagina__startswith='producto:').values('clave').distinct().count()
+
+    deudas_m = Deuda.objects.aggregate(m=Sum('monto'))['m'] or Decimal('0')
+    deudas_a = Deuda.objects.aggregate(a=Sum('abonos__monto'))['a'] or Decimal('0')
+
+    datos = {
+        'dias': [d.strftime('%d/%m') for d in dias],
+        'ventas_dia': [float(ventas_dia[d]) for d in dias],
+        'ventas_numero_dia': [num_dia[d] for d in dias],
+        'vistas_dia': [vistas_dia[d] for d in dias],
+        'visitantes_dia': [len(visitantes_dia[d]) for d in dias],
+        'ventas_hora': ventas_hora,
+        'metodos': list(metodos.items()),
+        'top_productos': [
+            {'nombre': t['producto__nombre'],
+             'unidades': float(t['unidades'] or 0),
+             'monto': float(t['monto'] or 0)} for t in top_productos],
+        'top_cajeros': [[n, float(m)] for n, m in top_cajeros],
+        'top_consultados': [[n, n2] for n, n2 in top_consultados],
+        'resumen': {
+            'ventas_hoy': float(total_hoy),
+            'ventas_mes': float(total_mes),
+            'tickets_mes': n_mes,
+            'ticket_promedio': float(total_mes / n_mes) if n_mes else 0,
+            'visitantes_hoy': visitas_hoy_n,
+            'productos_activos': Producto.objects.filter(activo=True).count(),
+            'agotados': Producto.objects.filter(activo=True, stock__lte=0).count(),
+            'deudores': Deudor.objects.filter(activo=True).count(),
+            'deudas_pendientes': float(deudas_m - deudas_a),
+            'fondo_proveedor': float(estado_fondo_proveedor()['saldo']),
+        },
+    }
+    return render(request, 'core/estadisticas.html', {'datos': datos})
 
 
 # ============================================================
@@ -6837,6 +6985,8 @@ def store(request):
     propias páginas (`store_categoria`) y en el buscador
     (`store_buscar`): el landing no lista el catálogo completo.
     """
+    from .visitas import registrar_visita
+    registrar_visita(request, 'tienda')
     if request.method != 'GET':
         return JsonResponse({'error': 'Solo GET.'}, status=405)
     if request.GET.get('solo') == '1':
@@ -6873,6 +7023,8 @@ def store(request):
 
 def store_buscar(request):
     """Buscador público /store/buscar/: resultados por texto y/o solo disponibles."""
+    from .visitas import registrar_visita
+    registrar_visita(request, 'buscador')
     if request.method != 'GET':
         return JsonResponse({'error': 'Solo GET.'}, status=405)
     q = (request.GET.get('q') or '').strip()
@@ -7030,6 +7182,8 @@ def store_categoria(request, pk):
     - Hoja: sus productos + lateral con las hermanas.
     Sin login ni compra. Rama oculta → 404.
     """
+    from .visitas import registrar_visita
+    registrar_visita(request, 'categoria')
     if request.method != 'GET':
         return JsonResponse({'error': 'Solo GET.'}, status=405)
     cat = get_object_or_404(Categoria, pk=pk)
@@ -7131,6 +7285,8 @@ def store_categoria_tienda(request, pk):
     productos de las categorías ERP mapeadas (incluidas sus hijas).
     Sin login ni compra. Categoría inactiva → 404.
     """
+    from .visitas import registrar_visita
+    registrar_visita(request, 'coleccion')
     if request.method != 'GET':
         return JsonResponse({'error': 'Solo GET.'}, status=405)
     from django.http import Http404
@@ -7242,6 +7398,8 @@ def store_producto_detalle(request, pk):
 
     Solo GET, sin login. Nunca expone costos ni mínimos de stock.
     """
+    from .visitas import registrar_visita
+    registrar_visita(request, 'producto:%s' % pk)
     if request.method != 'GET':
         return JsonResponse({'error': 'Solo GET.'}, status=405)
     det = _store_detalle(pk)
