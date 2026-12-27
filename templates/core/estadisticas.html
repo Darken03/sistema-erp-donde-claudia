@@ -151,7 +151,7 @@
   barras_('chCajeros', D.top_cajeros.map(function(t){ return t[0]; }),
           D.top_cajeros.map(function(t){ return t[1]; }), S);
 
-  /* ===== Tarjetas de resumen ===== -->
+  /* ===== Tarjetas de resumen ===== */
   var R = D.resumen, SIMB = '$';
   var tarjetas = [
     ['ventas_hoy', 'Ventas de hoy', 'bi-cash-coin', A],
@@ -159,9 +159,9 @@
     ['ticket_promedio', 'Ticket promedio', 'bi-receipt', B],
     ['visitantes_hoy', 'Visitantes hoy', 'bi-people', A2],
     ['productos_activos', 'Productos activos', 'bi-box-seam', S],
-    ['agotados', 'Agotados', 'bi-exclamation-triangle', R],
+    ['agotados', 'Agotados', 'bi-exclamation-triangle', '#d64545'],
     ['deudores', 'Deudores', 'bi-person-lines-fill', W],
-    ['deudas_pendientes', 'Deudas pendientes', 'bi-cash-stack', R],
+    ['deudas_pendientes', 'Deudas pendientes', 'bi-cash-stack', '#d64545'],
     ['fondo_proveedor', 'Fondo proveedor', 'bi-piggy-bank', S],
   ];
   document.getElementById('resumenRow').innerHTML = tarjetas.map(function(t){
