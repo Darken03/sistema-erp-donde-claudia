@@ -1,4 +1,5 @@
 import json
+import os
 from decimal import Decimal
 from django.shortcuts import render, get_object_or_404, redirect, Http404
 from django.conf import settings
@@ -1192,6 +1193,135 @@ def categoria_tienda_eliminar(request, pk):
         f'Categoría de tienda «{nombre}» eliminada. La vitrina vuelve a las '
         'categorías del ERP.')
     return redirect('core:categoria_lista')
+
+
+# ============================================================
+# APPS ANDROID — descargas para clientes (público) y para el
+# personal del negocio (protegido). Los APK viven en el servidor:
+#   media/apps/cliente/        → apps para CLIENTES (tienda)
+#   media/apps/administrativas/ → apps INTERNAS (ERP, mostrador)
+# Se suben por cPanel (Administrador de archivos) y las páginas las
+# listan solas: no hay que tocar código para publicar una versión.
+# ============================================================
+APPS_TIPO_CLIENTE = 'cliente'
+APPS_TIPO_ADMIN = 'administrativas'
+APPS_TIPOS = {APPS_TIPO_CLIENTE, APPS_TIPO_ADMIN}
+
+
+def _carpeta_apps(tipo):
+    """Carpeta del servidor con los APK de un tipo (la crea si falta)."""
+    raiz = os.path.join(settings.MEDIA_ROOT, 'apps', tipo)
+    os.makedirs(raiz, exist_ok=True)
+    return raiz
+
+
+def _nombre_bonito(nombre_archivo):
+    """'tienda-donde-clau-1.2.apk' → ('Tienda Donde Clau', '1.2')."""
+    import re as _re
+    stem = nombre_archivo[:-4]
+    version = ''
+    m = _re.search(r'[-_ ]v?(\d+(?:\.\d+)*)$', stem)
+    if m:
+        version = m.group(1)
+        stem = stem[:m.start()].rstrip(' -_')
+    bonito = (stem.replace('-', ' ').replace('_', ' ').strip() or 'App')
+    bonito = ' '.join(p.capitalize() for p in bonito.split())
+    return bonito, version
+
+
+def _listar_apks(tipo):
+    """APKs de una carpeta, del más nuevo al más viejo."""
+    raiz = _carpeta_apps(tipo)
+    apks = []
+    for nombre in os.listdir(raiz):
+        ruta = os.path.join(raiz, nombre)
+        if not nombre.lower().endswith('.apk') or not os.path.isfile(ruta):
+            continue
+        bonito, version = _nombre_bonito(nombre)
+        try:
+            fecha = datetime.fromtimestamp(
+                os.path.getmtime(ruta)).strftime('%d/%m/%Y')
+        except Exception:
+            fecha = ''
+        apks.append({
+            'archivo': nombre,
+            'nombre': bonito,
+            'version': version,
+            'tamano_mb': round(os.path.getsize(ruta) / (1024 * 1024), 1),
+            'fecha': fecha,
+        })
+    apks.sort(key=lambda a: a['nombre'].lower())
+    return apks
+
+
+def apps_cliente(request):
+    """Página PÚBLICA: los clientes descargan la app de la tienda.
+
+    Sin login. Lista los APK subidos a media/apps/cliente/.
+    """
+    from django.urls import reverse as _reverse
+    apks = _listar_apks(APPS_TIPO_CLIENTE)
+    for app in apks:
+        app['url'] = _reverse('core:apps_cliente_descargar', args=[app['archivo']])
+        app['url_completa'] = request.build_absolute_uri(app['url'])
+    return render(request, 'core/apps_cliente.html', {
+        'apks': apks,
+        'url_base': request.build_absolute_uri('/').rstrip('/'),
+    })
+
+
+@requiere_admin
+def apps_admin(request):
+    """Página PROTEGIDA (admins): apps internas del negocio.
+
+    Lista los APK subidos a media/apps/administrativas/ y explica
+    cómo publicar versiones nuevas.
+    """
+    from django.urls import reverse as _reverse
+    apks = _listar_apks(APPS_TIPO_ADMIN)
+    for app in apks:
+        app['url'] = _reverse('core:apps_admin_descargar', args=[app['archivo']])
+        app['url_completa'] = request.build_absolute_uri(app['url'])
+    apks_cliente = _listar_apks(APPS_TIPO_CLIENTE)
+    for app in apks_cliente:
+        app['url'] = _reverse('core:apps_cliente_descargar', args=[app['archivo']])
+        app['url_completa'] = request.build_absolute_uri(app['url'])
+    return render(request, 'core/apps_admin.html', {
+        'apks': apks,
+        'apks_cliente': apks_cliente,
+        'url_publica': request.build_absolute_uri(_reverse('core:apps_cliente')),
+        'url_base': request.build_absolute_uri('/').rstrip('/'),
+    })
+
+
+def _servir_apk(request, tipo, nombre):
+    """Descarga un APK con el tipo correcto y nombre de archivo limpio."""
+    from django.http import FileResponse
+    if tipo not in APPS_TIPOS:
+        raise Http404('Carpeta de apps no existe.')
+    # Solo .apk, sin barras ni rutas relativas.
+    if (not nombre.lower().endswith('.apk') or '/' in nombre
+            or '\\' in nombre or '..' in nombre):
+        raise Http404('Archivo no válido.')
+    raiz = os.path.abspath(_carpeta_apps(tipo))
+    ruta = os.path.abspath(os.path.join(raiz, nombre))
+    if os.path.dirname(ruta) != raiz or not os.path.isfile(ruta):
+        raise Http404('Archivo no encontrado.')
+    respuesta = FileResponse(open(ruta, 'rb'), as_attachment=True,
+                             filename=nombre)
+    respuesta['Content-Type'] = 'application/vnd.android.package-archive'
+    return respuesta
+
+
+def apps_cliente_descargar(request, nombre):
+    """Descarga PÚBLICA de una app para clientes."""
+    return _servir_apk(request, APPS_TIPO_CLIENTE, nombre)
+
+
+@requiere_admin
+def apps_admin_descargar(request, nombre):
+    """Descarga (admins) de una app interna del negocio."""
+    return _servir_apk(request, APPS_TIPO_ADMIN, nombre)
 
 
 # ============================================================

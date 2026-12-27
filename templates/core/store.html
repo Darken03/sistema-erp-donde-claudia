@@ -143,7 +143,7 @@ function toggleStoreTheme(){
     <div><h3>Información Útil</h3><ul><li>Soporte rápido y claro en cada visita.</li><li>Actualizado cada 20 s · Stock exacto</li></ul></div>
     <div><h3>Contacto</h3><ul>{% if TIENDA.objeto.telefono %}<li>☎ {{ TIENDA.objeto.telefono }}</li>{% endif %}{% if TIENDA.objeto.direccion %}<li>📍 {{ TIENDA.objeto.direccion }}</li>{% endif %}{% if tema.activo %}<li>{{ tema.emoji }} {{ tema.nombre }}</li>{% endif %}</ul></div>
   </div>
-  <div class="foot-bottom">Copyright © 2026 - {{ TIENDA.nombre|default:"Donde Clau" }}. Todos los derechos reservados.</div>
+  <div class="foot-bottom">Copyright © 2026 - {{ TIENDA.nombre|default:"Donde Clau" }}. Todos los derechos reservados. · <a href="{% url 'core:apps_cliente' %}">📱 Descarga nuestra app</a></div>
 </footer>
 
 {% include "core/_store_bottom_nav.html" with active="inicio" %}

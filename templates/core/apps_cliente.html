@@ -1,0 +1,128 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es" data-theme="light" data-festivo="{{ tema.clave }}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6f53d9">
+<title>Nuestra app — {{ TIENDA.nombre|default:"Donde Clau" }}</title>
+<link rel="icon" href="{% static 'img/logo-donde-clau.png' %}">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<script>
+(function(){ try {
+  var t = localStorage.getItem('bizm_theme') || '{{ TIENDA.tema|default:"light" }}';
+  document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+} catch(e){ document.documentElement.setAttribute('data-theme','light'); } })();
+</script>
+<link href="{% static 'css/store.css' %}?v={{ STATIC_VERSION }}" rel="stylesheet">
+<link href="{% static 'css/festivos.css' %}?v={{ STATIC_VERSION }}" rel="stylesheet">
+<style>
+  .apps-hero { margin:18px 0 8px; border-radius:20px; overflow:hidden;
+    background:linear-gradient(135deg,#6f53d9 0%,#5b3fd4 45%,#8a6cf0 100%); color:#fff;
+    display:grid; grid-template-columns:1.1fr .9fr; gap:18px; padding:34px; align-items:center; }
+  .apps-hero h1 { font-family:'Montserrat',sans-serif; font-size:clamp(24px,4vw,38px); font-weight:800; margin:10px 0; }
+  .apps-hero p { opacity:.95; font-size:15px; line-height:1.6; max-width:52ch; }
+  .apps-hero .arte { font-size:84px; text-align:center; filter:drop-shadow(0 10px 24px rgba(0,0,0,.3)); }
+  .app-card { background:var(--surface); border:1px solid var(--line); border-radius:18px;
+    padding:24px; display:grid; grid-template-columns:1fr auto; gap:18px; align-items:center;
+    box-shadow:var(--shadow-md); margin-bottom:14px; }
+  .app-ico { width:64px; height:64px; border-radius:16px; background:linear-gradient(135deg,#6f53d9,#8a6cf0);
+    display:grid; place-items:center; font-size:32px; }
+  .app-nombre { font-family:'Montserrat',sans-serif; font-weight:800; font-size:20px; }
+  .app-meta { font-size:12.5px; color:var(--ink-3); font-family:'JetBrains Mono',monospace; }
+  .btn-apk { display:inline-flex; align-items:center; gap:10px; padding:14px 26px; border-radius:12px;
+    background:linear-gradient(135deg,#6f53d9,#8a6cf0); color:#fff; text-decoration:none;
+    font-weight:800; font-size:15px; box-shadow:0 8px 20px -8px rgba(111,83,217,.6); }
+  .btn-apk:hover { filter:brightness(1.07); }
+  .qr-box { background:var(--soft); border:1px dashed var(--line-strong); border-radius:14px;
+    padding:12px; text-align:center; }
+  .qr-box img { width:170px; height:170px; border-radius:8px; background:#fff; padding:6px; }
+  .qr-box small { display:block; margin-top:6px; font-size:11px; color:var(--ink-3); }
+  .pasos { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:24px; }
+  .pasos li { margin:10px 0 10px 4px; font-size:14px; color:var(--ink-2); line-height:1.55; }
+  .pasos b { color:var(--ink); }
+  @media (max-width:768px){
+    .apps-hero { grid-template-columns:1fr; padding:24px 20px; }
+    .apps-hero .arte { font-size:64px; }
+    .app-card { grid-template-columns:1fr; text-align:center; }
+    .app-ico { margin:0 auto; }
+  }
+</style>
+</head>
+<body>
+<header class="ml-header">
+  <div class="ml-row">
+    <a class="ml-brand" href="{% url 'core:store' %}">
+      <img class="logo" src="{% static 'img/logo-donde-clau.webp' %}" alt="{{ TIENDA.nombre|default:'Donde Clau' }}" onerror="this.onerror=null;this.src='{% static 'img/logo-donde-clau.png' %}';">
+      <span><span class="t1">{{ TIENDA.nombre|default:"Donde Clau" }}</span><br><span class="t2">Nuestra app · gratis{% if tema.activo %} {{ tema.emoji }}{% endif %}</span></span>
+    </a>
+    <div class="ml-side">
+      <span class="live"><span class="dot"></span>Tienda en vivo</span>
+      <a class="icon-btn" href="{% url 'core:store' %}" title="Ir a la tienda">🛍️</a>
+    </div>
+  </div>
+</header>
+
+<main style="max-width:960px; margin:0 auto; padding:0 16px 46px; width:100%; flex:1;">
+  <section class="apps-hero">
+    <div>
+      <span class="hero-eyebrow">📱 Aplicación oficial</span>
+      <h1>Lleva {{ TIENDA.nombre|default:"nuestra tienda" }} en tu teléfono</h1>
+      <p>Mira nuestros productos y precios en tiempo real desde tu móvil o tu TV.
+         Descarga la app, instálala en un paso y entra a la tienda cuando quieras.</p>
+    </div>
+    <div class="arte">📲</div>
+  </section>
+
+  <div class="sec-head" style="margin-top:26px;"><h2>Descarga nuestra app</h2><span class="n">{{ apks|length }}</span></div>
+
+  {% for app in apks %}
+  <div class="app-card">
+    <div style="display:flex; align-items:center; gap:16px; min-width:0;">
+      <div class="app-ico">🛍️</div>
+      <div style="min-width:0;">
+        <div class="app-nombre">{{ app.nombre }}</div>
+        <div class="app-meta">
+          {% if app.version %}Versión {{ app.version }} · {% endif %}{{ app.tamano_mb }} MB
+          {% if app.fecha %}· {{ app.fecha }}{% endif %}
+        </div>
+        <div style="margin-top:12px;">
+          <a class="btn-apk" href="{{ app.url }}">
+            <i class="bi bi-download"></i> Descargar APK
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="qr-box">
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data={{ app.url_completa|urlencode }}"
+           alt="Código QR para descargar" onerror="this.style.display='none';">
+      <small>Escanea con la cámara del teléfono<br>para descargar directo</small>
+    </div>
+  </div>
+  {% empty %}
+  <div class="empty" style="display:block; padding:50px 20px;">
+    <span class="big" style="font-size:46px; display:block; margin-bottom:10px;">🚧</span>
+    La app estará disponible muy pronto. Vuelve a intentarlo en los próximos días.
+  </div>
+  {% endfor %}
+
+  <div class="sec-head" style="margin-top:26px;"><h2>Cómo instalarla</h2></div>
+  <div class="pasos">
+    <ol>
+      <li><b>Toca «Descargar APK»</b> (o escanea el código QR con la cámara).</li>
+      <li>Abre el archivo descargado desde la <b>barra de notificaciones</b> o la carpeta <b>Descargas</b>.</li>
+      <li>Si Android lo pide, elige <b>«Instalar apps desconocidas»</b> para tu navegador — se pide una sola vez.</li>
+      <li>Toca <b>Instalar</b> y busca el icono de <b>{{ TIENDA.nombre|default:"Donde Clau" }}</b> en tu pantalla. ¡Listo!</li>
+    </ol>
+  </div>
+</main>
+
+<footer class="store-foot">
+  <div class="foot-top" style="max-width:960px;">
+    <span><strong>{{ TIENDA.nombre|default:"Donde Clau" }}</strong> · App oficial de la tienda</span>
+    <span><a href="{% url 'core:store' %}">Ir a la tienda</a></span>
+  </div>
+  <div class="foot-bottom">Copyright © 2026 - {{ TIENDA.nombre|default:"Donde Clau" }}. Todos los derechos reservados.</div>
+</footer>
+</body>
+</html>

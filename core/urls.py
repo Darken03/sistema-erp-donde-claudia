@@ -156,6 +156,11 @@ urlpatterns = [
     path('store/buscar/', views.store_buscar, name='store_buscar'),
     path('store/categoria/<int:pk>/', views.store_categoria, name='store_categoria'),
     path('store/coleccion/<int:pk>/', views.store_categoria_tienda, name='store_categoria_tienda'),
+    # Apps Android: página pública (clientes) y protegida (personal).
+    path('apps/', views.apps_cliente, name='apps_cliente'),
+    path('apps/descargar/<str:nombre>/', views.apps_cliente_descargar, name='apps_cliente_descargar'),
+    path('apps-internas/', views.apps_admin, name='apps_admin'),
+    path('apps-internas/descargar/<str:nombre>/', views.apps_admin_descargar, name='apps_admin_descargar'),
     path('store/api/estado/', views.store_api_estado, name='store_api'),
     path('store/api/producto/<int:pk>/', views.store_producto_detalle, name='store_producto_api'),
     path('mostrador/estado/', views.mostrador_estado, name='mostrador_estado'),
