@@ -6871,9 +6871,10 @@ def mostrador_carrusel(request):
         prods = [p for p in qs if Decimal(str(mapa.get(p.id, 0) or 0)) > 0]
     else:
         prods = [p for p in qs if Decimal(str(p.stock or 0)) > 0]
+    total_marcados = len(prods)
     random.shuffle(prods)
     items = []
-    for p in prods[:24]:
+    for p in prods[:100]:
         pres = p.presentacion_default()
         items.append({
             'id': p.pk,
@@ -6885,6 +6886,7 @@ def mostrador_carrusel(request):
         })
     return JsonResponse({
         'productos': items,
+        'total_marcados': total_marcados,
         'actualizado': timezone.now().strftime('%H:%M:%S'),
     })
 

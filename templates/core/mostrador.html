@@ -450,19 +450,31 @@
       + '<span class="car-tag">' + esc(p.etiqueta || 'Unidad') + '</span>'
       + '</div></div>';
   }
-  function renderGrupo(){
-    var total = carouselData.length;
-    if (!total) return;
-    var visibles = [], inicio = (carPage * CAR_SIZE) % total;
-    for (var i = 0; i < Math.min(CAR_SIZE, total); i++){
-      visibles.push(carouselData[(inicio + i) % total]);
+  /* Baraja: cada producto se muestra UNA VEZ hasta agotar TODOS los
+     seleccionados; solo entonces se mezcla una nueva vuelta. */
+  var baraja = [], barajaPos = 0;
+  function mezclar(arr){
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
     }
-    if (total < CAR_SIZE) visibles = carouselData; // sin repeticiones si hay <4
+    return a;
+  }
+  function renderGrupo(){
+    if (!carouselData.length) return;
+    var visibles = [];
+    while (visibles.length < CAR_SIZE){
+      if (barajaPos >= baraja.length){
+        baraja = mezclar(carouselData);
+        barajaPos = 0;
+      }
+      visibles.push(baraja[barajaPos++]);
+    }
     carouselTrack.innerHTML = visibles.map(tarjetaHtml).join('');
     carouselTrack.classList.remove('slide-in');
     void carouselTrack.offsetWidth;
     carouselTrack.classList.add('slide-in');
-    carPage++;
   }
   function pintarCarrusel(productos){
     if (!productos || !productos.length){
@@ -474,16 +486,13 @@
       carouselOn = false;
       return;
     }
-    for (var i = productos.length - 1; i > 0; i--){
-      var j = Math.floor(Math.random() * (i + 1));
-      var tmp = productos[i]; productos[i] = productos[j]; productos[j] = tmp;
-    }
     carouselData = productos;
-    carPage = 0;
+    baraja = mezclar(carouselData);
+    barajaPos = 0;
     renderGrupo();
     clearInterval(rotateTimer);
     rotateTimer = setInterval(function(){
-      if (carPage * CAR_SIZE >= carouselData.length) cargarCarrusel();
+      if (barajaPos >= baraja.length) cargarCarrusel();
       else renderGrupo();
     }, ROTATE_MS);
   }

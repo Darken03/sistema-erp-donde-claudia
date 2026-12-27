@@ -51,6 +51,7 @@ class MostradorCarruselTest(TestCase):
         self.assertContains(r, 'id="carouselTrack"')
         self.assertContains(r, 'IDLE_MS = 30000')
         self.assertContains(r, 'CAR_SIZE = 4, ROTATE_MS = 5000')
+        self.assertContains(r, 'baraja = mezclar(carouselData)')
         self.assertContains(r, 'carousel-mode')
         self.assertContains(r, 'id="carRain"')
         self.assertContains(r, 'data-festivo-emojis=')
