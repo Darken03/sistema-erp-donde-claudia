@@ -1,11 +1,13 @@
-"""Calendario de temáticas visuales automáticas (store, POS y administración).
+"""Calendario de temáticas visuales automáticas (store, POS, mostrador y admin).
 
 Todo se decide por fecha LOCAL (America/Havana). No hay archivos que haya que
 borrar ni editar cuando pasa una festividad: el tema activo se calcula en cada
 petición y, fuera de los rangos, se usa el tema normal del sistema.
 
-La Navidad 2026 termina el 03/01/2027 inclusive; a partir del 04/01/2027 el
-sitio vuelve al tema normal hasta la siguiente fecha del calendario.
+Rangos: la mayoría de las festividades cubren 3 días antes y 3 después
+(excepto donde dos fiestas vecinas se solapan, para que cada una tenga su
+espacio). La Navidad 2026 termina el 03/01/2027 inclusive; a partir del
+04/01/2027 el sitio vuelve al tema normal hasta la siguiente fecha.
 """
 from datetime import date, timedelta
 
@@ -44,42 +46,55 @@ def _cuarto_jueves(ano, mes):
     return d + timedelta(days=offset + 21)
 
 
-def _segundo_domingo(ano, mes):
+def _tercer_domingo(ano, mes):
     d = date(ano, mes, 1)
     offset = (6 - d.weekday()) % 7  # domingo = 6
-    return d + timedelta(days=offset + 7)
+    return d + timedelta(days=offset + 14)
 
 
-def _tercer_domingo(ano, mes):
-    return _segundo_domingo(ano, mes) + timedelta(days=7)
+def _alrededor(centro, antes=3, despues=3):
+    return centro - timedelta(days=antes), centro + timedelta(days=despues)
 
 
 def _rangos(ano):
     """(clave, nombre, emoji, color, color2, inicio, fin) para un año."""
     pascua = _pascua(ano)
     accion = _cuarto_jueves(ano, 11)
+    padres = _tercer_domingo(ano, 6)
+    sv_ini, sv_fin = _alrededor(date(ano, 2, 14))
+    mad_ini, mad_fin = _alrededor(date(ano, 5, 10))
+    nin_ini, nin_fin = _alrededor(date(ano, 6, 1))
+    reb_ini, reb_fin = _alrededor(date(ano, 7, 26))
+    acc_ini, acc_fin = _alrededor(accion)
+    pad_ini, pad_fin = _alrededor(padres)
     return [
+        # Navidad + fin de año: 01/12 → 03/01 del año siguiente.
         ('navidad', 'Navidad', '🎄', '#c62828', '#1b7a4b',
          date(ano, 12, 1), date(ano + 1, 1, 3)),
+        ('ano_nuevo', 'Año Nuevo', '🎆', '#1d4ed8', '#f59e0b',
+         date(ano + 1, 1, 1), date(ano + 1, 1, 3)),
+        # Octubre-noviembre (sin solaparse entre Halloween y Día de Muertos).
         ('dia_muertos', 'Día de Muertos', '💀', '#7c3aed', '#e8641b',
-         date(ano, 10, 31), date(ano, 11, 2)),
+         date(ano, 10, 31), date(ano, 11, 5)),
         ('halloween', 'Halloween', '🎃', '#e8641b', '#7c3aed',
-         date(ano, 10, 20), date(ano, 10, 30)),
+         date(ano, 10, 28), date(ano, 10, 30)),
         ('accion_gracia', 'Acción de Gracias', '🦃', '#b45309', '#92400e',
-         accion - timedelta(days=1), accion + timedelta(days=3)),
-        ('carnaval', 'Carnaval', '🎭', '#d946ef', '#06b6d4',
-         pascua - timedelta(days=49), pascua - timedelta(days=47)),
-        ('semana_santa', 'Semana Santa', '✝️', '#6d28d9', '#a16207',
-         pascua - timedelta(days=7), pascua + timedelta(days=1)),
+         acc_ini, acc_fin),
+        # Resto del año (±3 días alrededor de cada fecha).
         ('san_valentin', 'San Valentín', '💘', '#e11d48', '#f43f5e',
-         date(ano, 2, 12), date(ano, 2, 15)),
+         sv_ini, sv_fin),
+        ('carnaval', 'Carnaval', '🎭', '#d946ef', '#06b6d4',
+         pascua - timedelta(days=50), pascua - timedelta(days=44)),
+        ('semana_santa', 'Semana Santa', '✝️', '#6d28d9', '#a16207',
+         pascua - timedelta(days=8), pascua + timedelta(days=3)),
         ('dia_madres', 'Día de las Madres', '💐', '#db2777', '#f472b6',
-         date(ano, 5, 8), date(ano, 5, 10)),
-        ('dia_padres', 'Día de los Padres', '👔', '#1d4ed8', '#0284c7',
-         _tercer_domingo(ano, 6) - timedelta(days=2),
-         _tercer_domingo(ano, 6)),
+         mad_ini, mad_fin),
         ('dia_nino', 'Día del Niño', '🎈', '#f59e0b', '#ec4899',
-         date(ano, 6, 1), date(ano, 6, 1)),
+         nin_ini, nin_fin),
+        ('dia_padres', 'Día de los Padres', '👔', '#1d4ed8', '#0284c7',
+         pad_ini, pad_fin),
+        ('dia_rebelion', 'Día de la Rebelión', '🇨🇺', '#dc2626', '#1d4ed8',
+         reb_ini, reb_fin),
     ]
 
 
@@ -87,16 +102,16 @@ def tema_actual(fecha=None):
     """Devuelve el tema vigente para `fecha` (o hoy en hora local)."""
     if fecha is None:
         fecha = timezone.localdate()
-    elif isinstance(fecha, date) is False:
+    elif not isinstance(fecha, date):
         fecha = timezone.localdate()
 
     candidatos = []
     for ano in (fecha.year - 1, fecha.year, fecha.year + 1):
         candidatos.extend(_rangos(ano))
-    # Navidad tiene prioridad sobre cualquier otro rango (cruza Año Nuevo).
-    orden = {'navidad': 0, 'dia_muertos': 1, 'halloween': 2}
+    prioridad = {'navidad': 0, 'ano_nuevo': 1, 'dia_muertos': 2,
+                 'halloween': 3, 'san_valentin': 4, 'semana_santa': 5}
     for clave, nombre, emoji, color, color2, ini, fin in sorted(
-            candidatos, key=lambda r: orden.get(r[0], 5)):
+            candidatos, key=lambda r: prioridad.get(r[0], 9)):
         if ini <= fecha <= fin:
             return {
                 'clave': clave,

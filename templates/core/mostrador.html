@@ -1,10 +1,11 @@
 {% load static %}<!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-festivo="{{ tema.clave }}" data-festivo-emoji="{{ tema.emoji }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mostrador — Donde Clau</title>
 <link rel="icon" href="{% static 'img/logo-donde-clau.png' %}">
+<link href="{% static 'css/festivos.css' %}?v={{ STATIC_VERSION }}" rel="stylesheet">
 <style>
   * { box-sizing:border-box; margin:0; padding:0; }
   html, body { height:100%; }
@@ -172,6 +173,53 @@
   .eq b:nth-child(3){ height:40%; animation-delay:.3s; } .eq b:nth-child(4){ height:80%; animation-delay:.45s; }
   @keyframes eq { 0%,100% { transform:scaleY(.4);} 50% { transform:scaleY(1);} }
 
+  /* ===== Mejoras visuales ===== */
+  .cd-header { box-shadow:0 12px 40px -18px rgba(0,0,0,.8); }
+  .logo-ring::before { animation:spin 9s linear infinite; }
+  .payable { background:linear-gradient(135deg,rgba(0,0,0,.42),rgba(255,255,255,.06)); }
+  .cd-item { transition:transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+  .cd-item:hover { transform:translateY(-2px); border-color:rgba(196,181,253,.5); }
+  .cd-footer { font-weight:600; letter-spacing:.02em; }
+  /* Temática festiva en el fondo del mostrador */
+  html[data-festivo] body.mostrador-screen .orb.o1 { background:radial-gradient(circle,var(--festivo-c1),transparent 65%); }
+  html[data-festivo] body.mostrador-screen .orb.o2 { background:radial-gradient(circle,var(--festivo-c2),transparent 65%); }
+  html[data-festivo] body.mostrador-screen .store-name {
+    background:linear-gradient(90deg,#fff,var(--festivo-c1) 55%,#fff); background-size:200% auto;
+  }
+  html[data-festivo] body.mostrador-screen .cd-header { border-bottom-color:var(--festivo-c1); }
+
+  /* ===== Carrusel de productos en reposo (30 s sin carrito) ===== */
+  .carousel-box { display:none; margin:6px 0 4px; animation:carouselIn .7s ease-out; }
+  .carousel-box.show { display:block; }
+  @keyframes carouselIn { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
+  .carousel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 16px; }
+  .carousel-head h3 { font-size:24px; font-weight:800; display:flex; align-items:center; gap:10px;
+    background:linear-gradient(90deg,#fde68a,#fff,#c4b5fd); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .carousel-head .hint { font-size:13px; opacity:.65; }
+  .carousel-viewport { overflow:hidden; border-radius:22px;
+    mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent); }
+  .carousel-track { display:flex; gap:20px; width:max-content; animation:marquee 34s linear infinite; }
+  .carousel-viewport:hover .carousel-track { animation-play-state:paused; }
+  @keyframes marquee { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+  .car-card {
+    width:240px; flex-shrink:0; border-radius:20px; overflow:hidden; text-align:center;
+    background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
+    border:1px solid rgba(255,255,255,.20); box-shadow:0 16px 36px -14px rgba(0,0,0,.7);
+    backdrop-filter:blur(10px); transition:transform .3s ease, border-color .3s ease;
+  }
+  .car-card:hover { transform:translateY(-6px) scale(1.02); border-color:rgba(253,230,138,.75); }
+  .car-img { height:170px; display:grid; place-items:center; background:rgba(255,255,255,.08); overflow:hidden; }
+  .car-img img { width:100%; height:100%; object-fit:cover; }
+  .car-img .noimg { font-size:56px; opacity:.85; }
+  .car-body { padding:14px 16px 18px; }
+  .car-cat { font-size:10.5px; text-transform:uppercase; letter-spacing:.09em; opacity:.6; }
+  .car-name { font-size:16px; font-weight:800; margin:5px 0 8px; min-height:40px; display:flex; align-items:center; justify-content:center; }
+  .car-price { display:inline-block; font-size:22px; font-weight:900; padding:4px 16px; border-radius:99px;
+    background:linear-gradient(135deg,#fde68a,#fbbf24); color:#1f1f2c; font-variant-numeric:tabular-nums;
+    box-shadow:0 4px 16px -4px rgba(251,191,36,.6); }
+  .car-tag { display:block; margin-top:8px; font-size:11px; opacity:.6; }
+
   @media (max-width:768px) {
     .cd-header { flex-wrap:wrap; justify-content:center; text-align:center; padding:16px; gap:12px; }
     .store-info { flex-basis:100%; order:2; } .store-name { font-size:23px; }
@@ -182,7 +230,7 @@
   }
 </style>
 </head>
-<body>
+<body class="mostrador-screen">
   <div class="bg"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
   <div id="confetti"></div>
   <div id="addedToast"></div>
@@ -214,6 +262,13 @@
         <p>Lo que el cajero añada al carrito aparecerá aquí automáticamente.</p>
       </div>
       <div id="itemsBox"></div>
+      <div class="carousel-box" id="carouselBox">
+        <div class="carousel-head">
+          <h3>✨ Destacados de la casa</h3>
+          <span class="hint">Productos seleccionados para ti</span>
+        </div>
+        <div class="carousel-viewport"><div class="carousel-track" id="carouselTrack"></div></div>
+      </div>
     </div>
   </main>
 
@@ -226,7 +281,10 @@
 <script>
 (function(){
   var ESTADO_URL = '{% url "core:mostrador_estado" %}?pantalla={{ pantalla|default:1 }}';
+  var CARRUSEL_URL = '{% url "core:mostrador_carrusel" %}';
   var itemsBox = document.getElementById('itemsBox');
+  var carouselBox = document.getElementById('carouselBox');
+  var carouselTrack = document.getElementById('carouselTrack');
   var emptyBox = document.getElementById('emptyBox');
   var thanksBox = document.getElementById('thanksBox');
   var totalTop = document.getElementById('totalTop');
@@ -255,6 +313,56 @@
   var totalAnim = null;
   var thanksTimer = null;
   var lastSig = '';   // firma del último estado pintado: si no cambia, no se re-renderiza
+  var emptySince = null, carouselOn = false, carouselData = null;
+  var IDLE_MS = 30000;  // 30 s de reposo sin nada en el carrito
+
+  /* Carrusel de productos marcados por el admin (al azar, en bucle) */
+  function pintarCarrusel(productos){
+    if (!productos || !productos.length){
+      carouselBox.classList.remove('show'); carouselOn = false; return;
+    }
+    var unaVuelta = productos.map(function(p){
+      var img = p.imagen
+        ? '<img src="' + esc(p.imagen) + '" alt="" loading="lazy" onerror="this.remove()">'
+        : '<span class="noimg">🛍️</span>';
+      return '<div class="car-card">'
+        + '<div class="car-img">' + img + '</div>'
+        + '<div class="car-body">'
+        + '<div class="car-cat">' + esc(p.categoria || 'Destacado') + '</div>'
+        + '<div class="car-name">' + esc(p.nombre) + '</div>'
+        + '<span class="car-price">' + money(p.precio) + '</span>'
+        + '<span class="car-tag">' + esc(p.etiqueta || 'Unidad') + '</span>'
+        + '</div></div>';
+    }).join('');
+    // Duplicar para que el bucle sea continuo (translateX -50%).
+    carouselTrack.innerHTML = unaVuelta + unaVuelta;
+    carouselTrack.style.animation = 'none';
+    void carouselTrack.offsetWidth;
+    carouselTrack.style.animation = '';
+  }
+  function cargarCarrusel(){
+    fetch(CARRUSEL_URL, {cache:'no-store'}).then(function(r){
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function(d){
+      carouselData = d.productos || [];
+      if (carouselOn) pintarCarrusel(carouselData);
+    }).catch(function(){});
+  }
+  function setCarousel(on){
+    if (on === carouselOn) return;
+    carouselOn = on;
+    carouselBox.classList.toggle('show', on);
+    if (on){
+      if (carouselData) pintarCarrusel(carouselData);
+      else cargarCarrusel();
+    }
+  }
+  function revisarReposo(){
+    if (!carouselOn && emptySince && (Date.now() - emptySince) >= IDLE_MS){
+      setCarousel(true);
+    }
+  }
 
   /* Reloj en vivo */
   function tickClock(){
@@ -295,6 +403,7 @@
     eqBars.classList.remove('on');
     animarTotal(0);
     footMsg.textContent = 'Gracias por su preferencia';
+    emptySince = Date.now();
   }
   /* Lluvia de confeti al completar la venta */
   function lanzarConfeti(){
@@ -322,6 +431,8 @@
     if (mensaje === 'completado'){
       itemsBox.innerHTML = '';
       prevMap = {};
+      emptySince = null;
+      setCarousel(false);
       if (emptyBox) emptyBox.style.display = 'none';
       thanksBox.classList.add('show');
       eqBars.classList.remove('on');
@@ -341,8 +452,12 @@
       eqBars.classList.remove('on');
       animarTotal(0);
       footMsg.textContent = 'Gracias por su preferencia';
+      if (!emptySince) emptySince = Date.now();
+      revisarReposo();
       return;
     }
+    emptySince = null;
+    setCarousel(false);
     if (emptyBox) emptyBox.style.display = 'none';
     eqBars.classList.add('on');
     var html = '', nextMap = {}, recien = [];
@@ -387,6 +502,7 @@
   }
   poll();
   setInterval(poll, 1000);
+  setInterval(revisarReposo, 1000);
 })();
 </script>
 </body>

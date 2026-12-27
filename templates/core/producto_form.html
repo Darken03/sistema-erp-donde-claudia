@@ -68,6 +68,15 @@
                             {{ form.unidad_medida }}
                             {% if form.unidad_medida.errors %}<div class="text-danger small mt-1">{{ form.unidad_medida.errors.0 }}</div>{% endif %}
                         </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch bg-light rounded-3 p-3">
+                                {{ form.en_carrusel }}
+                                <label class="form-check-label fw-semibold" for="{{ form.en_carrusel.id_for_label }}">
+                                    <i class="bi bi-arrow-repeat me-1"></i> Carrusel del mostrador
+                                </label>
+                                <div class="form-text">{{ form.en_carrusel.help_text }}</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

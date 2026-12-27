@@ -14,6 +14,8 @@ html[data-festivo="san_valentin"] { --festivo-c1:#e11d48; --festivo-c2:#f43f5e; 
 html[data-festivo="dia_madres"]   { --festivo-c1:#db2777; --festivo-c2:#f472b6; --festivo-bg:#fff5fa; --festivo-soft:#fce7f3; }
 html[data-festivo="dia_padres"]   { --festivo-c1:#1d4ed8; --festivo-c2:#0284c7; --festivo-bg:#f4f8ff; --festivo-soft:#e5efff; }
 html[data-festivo="dia_nino"]     { --festivo-c1:#f59e0b; --festivo-c2:#ec4899; --festivo-bg:#fffbf2; --festivo-soft:#fef3d9; }
+html[data-festivo="ano_nuevo"]    { --festivo-c1:#1d4ed8; --festivo-c2:#f59e0b; --festivo-bg:#f4f8ff; --festivo-soft:#e5efff; }
+html[data-festivo="dia_rebelion"] { --festivo-c1:#dc2626; --festivo-c2:#1d4ed8; --festivo-bg:#fff5f5; --festivo-soft:#fee2e2; }
 
 /* --- Store y administración: re-tinteo de tokens --- */
 html[data-festivo] {

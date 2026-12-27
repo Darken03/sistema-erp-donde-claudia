@@ -6842,6 +6842,36 @@ def mostrador_estado(request):
     })
 
 
+def mostrador_carrusel(request):
+    """Productos aleatorios marcados «Carrusel» para el mostrador en reposo."""
+    import random
+
+    qs = Producto.objects.filter(
+        activo=True, visible_pos=True, en_carrusel=True
+    ).select_related('categoria').prefetch_related('presentaciones')
+    if modo_actual() == 'multi_pos':
+        mapa = _store_stock_map_suma()
+        prods = [p for p in qs if Decimal(str(mapa.get(p.id, 0) or 0)) > 0]
+    else:
+        prods = [p for p in qs if Decimal(str(p.stock or 0)) > 0]
+    random.shuffle(prods)
+    items = []
+    for p in prods[:12]:
+        pres = p.presentacion_default()
+        items.append({
+            'id': p.pk,
+            'nombre': p.nombre,
+            'categoria': p.categoria.nombre if p.categoria else '',
+            'precio': str(pres.precio if pres else p.precio_venta),
+            'etiqueta': pres.nombre if pres else 'Unidad',
+            'imagen': p.imagen_url,
+        })
+    return JsonResponse({
+        'productos': items,
+        'actualizado': timezone.now().strftime('%H:%M:%S'),
+    })
+
+
 @login_required
 
 

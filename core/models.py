@@ -269,6 +269,9 @@ class Producto(models.Model):
     activo = models.BooleanField(default=True)
     # False = solo existe en almacén hasta su primer traslado al POS.
     visible_pos = models.BooleanField(default=True)
+    # Si True, el producto puede aparecer en el carrusel del mostrador
+    # cuando el carrito lleva 30 s vacío.
+    en_carrusel = models.BooleanField(default=False)
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True)
 

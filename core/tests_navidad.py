@@ -20,9 +20,24 @@ class CalendarioTemasTest(TestCase):
         self.assertEqual(tema_actual(date(2027, 1, 4))['clave'], '')
         self.assertFalse(tema_actual(date(2027, 1, 4))['activo'])
 
+    def test_rangos_de_tres_dias_antes_y_despues(self):
+        casos = [
+            ('2027-02-11', 'san_valentin'),  # 3 días antes
+            ('2027-02-17', 'san_valentin'),  # 3 días después
+            ('2027-05-07', 'dia_madres'),
+            ('2027-05-13', 'dia_madres'),
+            ('2026-11-05', 'dia_muertos'),
+            ('2026-11-06', ''),
+            ('2027-06-01', 'dia_nino'),
+            ('2027-07-26', 'dia_rebelion'),
+        ]
+        for dia, esperado in casos:
+            self.assertEqual(
+                tema_actual(date.fromisoformat(dia))['clave'], esperado, dia)
+
     def test_festividades_del_calendario(self):
         casos = [
-            ('2026-10-25', 'halloween'),
+            ('2026-10-29', 'halloween'),
             ('2026-11-01', 'dia_muertos'),
             ('2026-11-26', 'accion_gracia'),
             ('2027-02-14', 'san_valentin'),

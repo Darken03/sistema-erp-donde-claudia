@@ -121,7 +121,7 @@ class ProductoForm(forms.ModelForm):
         fields = [
             'codigo', 'codigo_barras', 'nombre', 'descripcion', 'categoria', 'unidad_medida',
             'precio_compra', 'precio_venta', 'stock', 'stock_minimo',
-            'permite_decimal', 'imagen', 'activo'
+            'permite_decimal', 'en_carrusel', 'imagen', 'activo'
         ]
         widgets = {
             'codigo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'SKU interno'}),
@@ -135,11 +135,13 @@ class ProductoForm(forms.ModelForm):
             'stock': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001'}),
             'stock_minimo': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001'}),
             'permite_decimal': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'en_carrusel': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'imagen': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
             'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
         help_texts = {
             'permite_decimal': 'Actívelo para vender fracciones con 3 decimales (ej. 2.500 lb, 0.5 cartón).',
+            'en_carrusel': 'CARRUSEL: si lo marca, aparecerá en el carrusel del mostrador tras 30 s sin productos en el carrito.',
             'stock': 'Stock en UNIDAD BASE (lb para cerdo, und para huevo). Admite 3 decimales.',
         }
 

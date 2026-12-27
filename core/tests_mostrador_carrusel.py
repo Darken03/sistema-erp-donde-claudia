@@ -1,0 +1,60 @@
+"""Carrusel de productos del mostrador tras 30 s de reposo."""
+from decimal import Decimal as D
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import Categoria, PerfilUsuario, Producto
+
+
+class MostradorCarruselTest(TestCase):
+    def setUp(self):
+        admin = User.objects.create_user(username='adminCar', password='x12345')
+        PerfilUsuario.objects.filter(user=admin).update(rol='admin')
+        admin.refresh_from_db()
+        admin.is_staff = True
+        admin.is_superuser = True
+        admin.save()
+        self.client.login(username='adminCar', password='x12345')
+        self.cat = Categoria.objects.create(nombre='Bebidas')
+        self.p1 = Producto.objects.create(
+            nombre='Botella1', codigo='C1', categoria=self.cat,
+            unidad_medida='unidades', precio_compra=D('10'),
+            precio_venta=D('25'), stock=D('5'), en_carrusel=True)
+        self.p2 = Producto.objects.create(
+            nombre='Botella2', codigo='C2', categoria=self.cat,
+            unidad_medida='unidades', precio_compra=D('10'),
+            precio_venta=D('30'), stock=D('3'), en_carrusel=True)
+        self.p3 = Producto.objects.create(
+            nombre='NoMarcado', codigo='C3', categoria=self.cat,
+            unidad_medida='unidades', precio_compra=D('10'),
+            precio_venta=D('40'), stock=D('9'), en_carrusel=False)
+        self.p4 = Producto.objects.create(
+            nombre='AgotadoMarcado', codigo='C4', categoria=self.cat,
+            unidad_medida='unidades', precio_compra=D('10'),
+            precio_venta=D('50'), stock=D('0'), en_carrusel=True)
+
+    def test_api_devuelve_solo_productos_marcados_y_disponibles(self):
+        r = self.client.get(reverse('core:mostrador_carrusel'))
+        self.assertEqual(r.status_code, 200)
+        ids = {p['id'] for p in r.json()['productos']}
+        self.assertEqual(ids, {self.p1.pk, self.p2.pk})
+        self.assertNotIn(self.p3.pk, ids)
+        self.assertNotIn(self.p4.pk, ids)
+
+    def test_mostrador_tiene_carrusel_y_reposo_de_30_segundos(self):
+        r = self.client.get(reverse('core:mostrador_display'))
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertContains(r, 'id="carouselBox"')
+        self.assertContains(r, 'id="carouselTrack"')
+        self.assertContains(r, 'IDLE_MS = 30000')
+        self.assertIn(reverse('core:mostrador_carrusel'), html)
+        self.assertContains(r, 'data-festivo="navidad"')
+
+    def test_formulario_producto_tiene_pleca_carrusel(self):
+        r = self.client.get(reverse('core:producto_editar', args=[self.p3.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Carrusel del mostrador')
+        self.assertContains(r, 'name="en_carrusel"')

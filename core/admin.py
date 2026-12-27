@@ -28,8 +28,8 @@ class CategoriaAdmin(admin.ModelAdmin):
 
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
-    list_display = ['codigo', 'codigo_barras', 'nombre', 'categoria', 'precio_compra', 'precio_venta', 'stock', 'permite_decimal', 'activo']
-    list_filter = ['activo', 'categoria', 'permite_decimal']
+    list_display = ['codigo', 'codigo_barras', 'nombre', 'categoria', 'precio_compra', 'precio_venta', 'stock', 'permite_decimal', 'en_carrusel', 'activo']
+    list_filter = ['activo', 'categoria', 'permite_decimal', 'en_carrusel']
     search_fields = ['codigo', 'codigo_barras', 'nombre']
     list_editable = ['precio_venta', 'activo']
     ordering = ['nombre']
