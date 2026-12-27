@@ -108,6 +108,9 @@ class MostradorCarruselTest(TestCase):
         self.assertContains(r, 'normalizarSinImagen')
         # El carrito mantiene la imagen completa
         self.assertContains(r, '.avatar img { display:block; width:auto; height:auto; max-width:100%; max-height:100%;')
+        # Reloj: 12 h con AM/PM y una hora más (Cuba no cambió la hora)
+        self.assertContains(r, 'AJUSTE_HORAS = 1')
+        self.assertContains(r, "'PM' : 'AM'")
 
     def test_formulario_producto_tiene_pleca_carrusel(self):
         r = self.client.get(reverse('core:producto_editar', args=[self.p3.pk]))

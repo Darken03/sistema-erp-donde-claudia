@@ -556,12 +556,17 @@
     }
   }
 
-  /* Reloj en vivo */
+  /* Reloj en vivo — formato normal (12 h con AM/PM).
+     Cuba no cambió la hora y se mantuvo la que estaba: mostramos una hora
+     MÁS que el reloj base. Volver a 0 cuando el país vuelva a cambiar. */
+  var AJUSTE_HORAS = 1;
   function tickClock(){
     try {
-      var d = new Date();
-      var hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
-      document.getElementById('clockTime').textContent = hh + ':' + mm;
+      var d = new Date(Date.now() + AJUSTE_HORAS * 3600000);
+      var h = d.getHours();
+      var suf = h >= 12 ? 'PM' : 'AM';
+      h = h % 12; if (h === 0) h = 12;
+      document.getElementById('clockTime').textContent = h + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + suf;
       document.getElementById('clockDate').textContent = d.toLocaleDateString('es-DO', {weekday:'long', day:'numeric', month:'long'});
     } catch(e){}
   }
