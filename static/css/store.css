@@ -316,3 +316,37 @@ body { -webkit-tap-highlight-color:transparent; touch-action:manipulation; overs
   .nav-m-drawer { z-index:1320; bottom:0; }
 }
 @media (max-width:360px){ .bn-item i{font-size:17px;} .bn-item{font-size:9px;} }
+
+/* ===== Header compacto: ocupa menos alto en pantalla ===== */
+  .ml-row { padding:7px 16px; gap:10px; }
+  .ml-brand img.logo { height:32px; }
+  .ml-brand .t1 { font-size:14px; }
+  .ml-brand .t2 { font-size:9px; }
+  .ml-search input { height:36px; }
+  .ml-nav a, .nav-dd-btn { padding:7px 10px; }
+  .icon-btn { width:32px; height:32px; min-width:32px; }
+  .live { padding:4px 10px; font-size:10.5px; }
+  @media (max-width:768px){
+    /* Una sola fila: logo + buscador + tema (sin segunda fila de búsqueda) */
+    .ml-row { flex-wrap:nowrap; padding:7px 10px; gap:8px; }
+    .ml-brand { flex:0 1 auto; gap:7px; }
+    .ml-brand .t1 { font-size:12.5px; }
+    .ml-brand .t2 { display:none; }
+    .ml-brand img.logo { height:28px; }
+    .ml-search { order:0; flex:1 1 auto; flex-basis:auto; min-width:0; }
+    .ml-search input { height:34px; font-size:12.5px; padding-left:32px; }
+    .ml-search::before { left:10px; font-size:15px; }
+    .ml-side { margin-left:0; gap:6px; }
+    .live #liveTxt { display:none; }
+    .icon-btn { width:32px; height:32px; }
+    section.anchor { scroll-margin-top:64px; }
+    .hero { margin-top:12px; }
+  }
+  @media (max-width:420px){
+    .ml-row { padding:6px 8px; gap:6px; }
+    .ml-brand .t1 { display:none; }
+    .ml-brand img.logo { height:30px; }
+    .ml-search input { height:32px; }
+    .live { display:none; }
+    .icon-btn { width:30px; height:30px; font-size:15px; }
+  }
