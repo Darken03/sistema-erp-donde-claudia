@@ -98,6 +98,32 @@ class GananciasFiltrosTest(TestCase):
         })
         self.assertEqual(r.status_code, 302)
         self.assertTrue(GananciaDiaria.objects.filter(fecha=self.antiguo).exists())
+        # Regresión: GET sobre días YA GUARDADOS no debe fallar con
+        # KeyError (p. ej. 'ganancia_fiada') ni mezclar mal los totales.
+        r = self.client.get(reverse('core:ganancias_lista'), {
+            'periodo': 'rango',
+            'desde': str(self.antiguo),
+            'hasta': str(self.antiguo),
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, '444.00')
+
+    def test_rango_mixto_guardado_y_no_guardado(self):
+        """Un día con GananciaDiaria + otro sin ella en el mismo filtro."""
+        self._vender(self.reciente, D('120'))
+        self._vender(date.fromordinal(self.reciente.toordinal() + 1), D('80'))
+        # Guardar solo el primer día.
+        self.client.post(reverse('core:ganancias_actualizar'), {
+            'todo': '1', 'desde': str(self.reciente), 'hasta': str(self.reciente)})
+        r = self.client.get(reverse('core:ganancias_lista'), {
+            'periodo': 'rango',
+            'desde': str(self.reciente),
+            'hasta': str(date.fromordinal(self.reciente.toordinal() + 1)),
+        })
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn('120.00', html)
+        self.assertIn('80.00', html)
 
     def test_gastos_filtro_mes_respeta_hora_local_de_la_noche(self):
         # 23:30 del último día del mes anterior en hora local = madrugada

@@ -8564,21 +8564,10 @@ def ganancias_lista(request):
     while dia <= hasta:
         r = existentes.get(dia)
         if r is not None:
+            # Copiar TODOS los campos del modelo (evita KeyError si se
+            # suma o muestra cualquier columna, p. ej. ganancia_fiada).
             calculados.append({
-                'fecha': dia,
-                'total_ventas': r.total_ventas,
-                'ventas_fiadas': r.ventas_fiadas,
-                'cobranzas_deudas': r.cobranzas_deudas,
-                'num_ventas': r.num_ventas,
-                'efectivo': r.efectivo,
-                'transferencia': r.transferencia,
-                'costo_ventas': r.costo_ventas,
-                'ganancia_bruta': r.ganancia_bruta,
-                'gastos': r.gastos,
-                'ganancia_neta': r.ganancia_neta,
-                'margen_porcentaje': r.margen_porcentaje,
-                'bono_total': r.bono_total,
-                'deuda_pendiente': r.deuda_pendiente,
+                f.name: getattr(r, f.name) for f in GananciaDiaria._meta.fields
             })
         else:
             c = calcular_dia(dia, aplicar=False)
@@ -8595,7 +8584,7 @@ def ganancias_lista(request):
 
     registros = list(reversed(calculados))
     def _suma(clave):
-        return sum((d[clave] for d in calculados), Decimal('0'))
+        return sum((d.get(clave) or Decimal('0') for d in calculados), Decimal('0'))
 
     resumen = {
         'total': _suma('total_ventas'),
