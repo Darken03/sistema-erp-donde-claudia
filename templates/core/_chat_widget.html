@@ -30,8 +30,8 @@
     </div>
 
     <div class="chat-body">
-      {% if es_admin and not pos %}
-      <!-- Lista de conversaciones Y contactos (sidebar en tablet/PC, pantalla en móvil) -->
+      {% if es_admin %}
+      <!-- Lista de conversaciones Y contactos (también en el POS para el admin) -->
       <div class="chat-sidebar" id="chatSidebar">
         <div class="chat-side-barra">
           <span>Chats y contactos</span>
@@ -251,7 +251,9 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
     if (on){
       overflowPrevio = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
-      if (EsMovil() && ES_ADMIN && !convActual) vista = 'lista';
+      // Admin: abrir siempre en la LISTA (como WhatsApp); la cajera entra
+      // directa a su conversación (solo tiene una).
+      if (EsMovil() && ES_ADMIN) vista = 'lista';
       else vista = 'mensajes';
       aplicarVista();
       cargar();

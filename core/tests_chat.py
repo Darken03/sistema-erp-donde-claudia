@@ -116,6 +116,10 @@ class ChatTest(TestCase):
         pos = self.client.get(reverse('core:pos')).content.decode()
         self.assertIn('class="chat-pos-btn"', pos)  # barra inferior izquierda
         self.assertIn('id="chatAbrir"', pos)
+        # Regresión: el ADMIN también ve el listado de chats/contactos
+        # dentro del POS (antes el sidebar solo existía fuera del POS).
+        self.assertIn('id="chatSidebar"', pos)
+        self.assertIn('id="chatLista"', pos)
         pagina = self.client.get(reverse('core:chat')).content.decode()
         self.assertIn('data-abrir="1"', pagina)
 
