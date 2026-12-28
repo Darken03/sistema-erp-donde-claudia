@@ -44,28 +44,28 @@ class TransferenciasListaTest(TestCase):
         url = reverse('core:transferencias_lista')
         r = self.client.get(url, {'periodo': 'dia', 'fecha': '2026-11-30'})
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, f'#{t1.pk}')
-        self.assertNotContains(r, f'#{t2.pk}')
+        self.assertContains(r, f'<td>#{t1.pk}</td>')
+        self.assertNotContains(r, f'<td>#{t2.pk}</td>')
         self.assertContains(r, '16780.00')
         self.assertContains(r, '+$780.00')
 
         r = self.client.get(url, {'periodo': 'mes', 'fecha': '2026-11-15'})
-        self.assertContains(r, f'#{t1.pk}')
-        self.assertNotContains(r, f'#{t2.pk}')
+        self.assertContains(r, f'<td>#{t1.pk}</td>')
+        self.assertNotContains(r, f'<td>#{t2.pk}</td>')
 
         r = self.client.get(url, {'periodo': 'ano', 'fecha': '2026-06-01'})
-        self.assertContains(r, f'#{t1.pk}')
-        self.assertContains(r, f'#{t2.pk}')
+        self.assertContains(r, f'<td>#{t1.pk}</td>')
+        self.assertContains(r, f'<td>#{t2.pk}</td>')
         self.assertContains(r, '$25280.00')  # total declarado
 
         r = self.client.get(url, {'periodo': 'rango',
                                   'desde': '2026-12-01', 'hasta': '2026-12-10'})
-        self.assertNotContains(r, f'#{t1.pk}')
-        self.assertContains(r, f'#{t2.pk}')
+        self.assertNotContains(r, f'<td>#{t1.pk}</td>')
+        self.assertContains(r, f'<td>#{t2.pk}</td>')
 
         r = self.client.get(url, {'periodo': 'todos'})
-        self.assertContains(r, f'#{t1.pk}')
-        self.assertContains(r, f'#{t2.pk}')
+        self.assertContains(r, f'<td>#{t1.pk}</td>')
+        self.assertContains(r, f'<td>#{t2.pk}</td>')
         # Turno abierto no debe aparecer.
         self.assertNotContains(r, '999.00')
 
