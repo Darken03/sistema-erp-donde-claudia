@@ -135,8 +135,7 @@
                         </a>
                     </li>
                     {% elif request.user.perfil.es_almacenero %}
-                    {# Almacenero: solo el almacén (en solo-POS queda sin
-                       pantallas: opera en el POS hasta reasignarlo a cajero) #}
+                    {% comment %}Almacenero: solo el almacén (en solo-POS queda sin pantallas: opera en el POS hasta reasignarlo a cajero).{% endcomment %}
                     {% if MODO != 'solo_pos' %}
                     <li class="nav-item">
                         <a class="nav-link {% if request.resolver_match.url_name == 'almacen_panel' %}active{% endif %}" href="{% url 'core:almacen_panel' %}">

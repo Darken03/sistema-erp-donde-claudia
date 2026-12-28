@@ -1,8 +1,7 @@
 {% load static %}{# Chat interno admin ↔ cajeras — ventana completa tipo WhatsApp, responsive #}
 <div id="chatWidget" class="{% if pos %}chat-pos{% endif %}"
      data-abrir="{% if abrir_chat %}1{% else %}0{% endif %}">
-  {# Garantiza la cookie csrftoken en TODAS las páginas (el envío de
-     mensajes lee el token de la cookie, no de un formulario). #}
+  {# Garantiza la cookie csrftoken en toda pagina: el envio la lee de la cookie. #}
   <div style="display:none;">{% csrf_token %}</div>
   {% if pos %}
   <button type="button" class="chat-pos-btn" id="chatAbrir" title="Chat con el administrador">
