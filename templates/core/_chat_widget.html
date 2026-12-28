@@ -1,6 +1,9 @@
 {% load static %}{# Chat interno admin ↔ cajeras — ventana completa tipo WhatsApp, responsive #}
 <div id="chatWidget" class="{% if pos %}chat-pos{% endif %}"
      data-abrir="{% if abrir_chat %}1{% else %}0{% endif %}">
+  {# Garantiza la cookie csrftoken en TODAS las páginas (el envío de
+     mensajes lee el token de la cookie, no de un formulario). #}
+  <div style="display:none;">{% csrf_token %}</div>
   {% if pos %}
   <button type="button" class="chat-pos-btn" id="chatAbrir" title="Chat con el administrador">
     <i class="bi bi-chat-dots-fill"></i><span>Chat</span>
@@ -29,18 +32,10 @@
 
     <div class="chat-body">
       {% if es_admin and not pos %}
-      <!-- Lista de conversaciones (sidebar en tablet/PC, pantalla en móvil) -->
+      <!-- Lista de conversaciones Y contactos (sidebar en tablet/PC, pantalla en móvil) -->
       <div class="chat-sidebar" id="chatSidebar">
         <div class="chat-side-barra">
-          <span>Conversaciones</span>
-          <button type="button" class="chat-side-plus" id="chatNuevoToggle" title="Nueva conversación"><i class="bi bi-pencil-square"></i></button>
-        </div>
-        <div class="chat-side-new" id="chatSideNew" style="display:none;">
-          <label class="form-label small mb-1">Escribir a una cajera</label>
-          <select class="form-select form-select-sm" id="chatNueva"></select>
-          <button type="button" class="btn btn-sm btn-success w-100 mt-2" id="chatNuevoBtn">
-            <i class="bi bi-chat-plus me-1"></i> Abrir conversación
-          </button>
+          <span>Chats y contactos</span>
         </div>
         <div class="chat-side-search"><i class="bi bi-search"></i><input type="text" id="chatBuscar" placeholder="Buscar cajera…" autocomplete="off"></div>
         <div id="chatLista" class="chat-lista"></div>
@@ -133,11 +128,7 @@
   padding:12px 14px; font-weight:800; font-size:14px; display:flex; align-items:center;
   justify-content:space-between; border-bottom:1px solid var(--line,#e6e6ec);
 }
-#chatWidget .chat-side-plus {
-  width:32px; height:32px; border:0; border-radius:50%; background:#eafaf0;
-  color:rgb(18,140,126); cursor:pointer; display:grid; place-items:center; font-size:15px;
-}
-#chatWidget .chat-side-new { padding:10px 12px; border-bottom:1px solid var(--line,#e6e6ec); background:var(--soft,#f7f7fb); }
+#chatWidget .chat-lista { flex:1; overflow-y:auto; }
 #chatWidget .chat-side-search { padding:8px 12px; position:relative; border-bottom:1px solid var(--line,#e6e6ec); }
 #chatWidget .chat-side-search i { position:absolute; left:22px; top:50%; transform:translateY(-50%); color:var(--ink-3,#8d8da0); font-size:13px; }
 #chatWidget .chat-side-search input {
@@ -209,11 +200,7 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
   #chatWidget.mobile-mensajes .chat-sidebar { display:none !important; }
   #chatWidget.mobile-mensajes .chat-main { display:flex !important; }
   #chatWidget.mobile-mensajes .chat-volver { display:grid; }
-  #chatWidget.mobile-lista .chat-side-barra .chat-side-plus,
   #chatWidget.mobile-lista .chat-side-search { display:block; }
-  #chatWidget .chat-side-barra .chat-side-plus { display:grid; }
-  #chatWidget .chat-side-new { display:none; }
-  #chatWidget.mobile-lista.nueva-abierta .chat-side-new { display:block; }
 }
 </style>
 
@@ -225,9 +212,19 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
   var API = "{% url 'core:chat_api' %}";
   var LEIDO = "{% url 'core:chat_marcar_leido' %}";
   var NOTIF = "{% url 'core:chat_notificaciones' %}";
-  var CSRF = (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '';
+  /* Token CSRF: se lee de la COOKIE (las páginas sin formulario no
+     tienen el input oculto y el POST daba 403 — mensajes que no
+     llegaban). El {% csrf_token %} oculto del widget garantiza que
+     la cookie exista. */
+  function tokenCsrf(){
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    if (m) return decodeURIComponent(m[1]);
+    var inp = document.querySelector('[name=csrfmiddlewaretoken]');
+    return inp ? inp.value : '';
+  }
+  var CSRF = tokenCsrf();
   var ES_ADMIN = {{ es_admin|yesno:"true,false" }};
-  var convActual = null, estado = { conversaciones: [], cajeras: [] };
+  var convActual = null, cajeraPendiente = null, estado = { conversaciones: [], cajeras_sin_conversacion: [] };
   var EsMovil = function(){ return window.innerWidth < 768; };
   var vista = 'mensajes';
   var panel = document.getElementById('chatPanel');
@@ -235,7 +232,6 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
   var badge = document.getElementById('chatBadge');
   var box = document.getElementById('chatMensajes');
   var lista = document.getElementById('chatLista');
-  var nueva = document.getElementById('chatNueva');
   var titulo = document.getElementById('chatTitulo');
   var sub = document.getElementById('chatSub');
   var buscador = document.getElementById('chatBuscar');
@@ -273,7 +269,7 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
 
   function marcarLeido(id){
     var fd = new FormData(); if (id) fd.append('conversacion_id', id);
-    fetch(LEIDO, {method:'POST', headers:{'X-CSRFToken':CSRF}, body:fd}).catch(function(){});
+    fetch(LEIDO, {method:'POST', headers:{'X-CSRFToken':tokenCsrf()}, body:fd}).catch(function(){});
   }
 
   function pintar(){
@@ -285,38 +281,58 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
     }
     if (lista && ES_ADMIN){
       var q = (buscador && buscador.value || '').trim().toLowerCase();
-      var filtradas = convs.filter(function(c){ return !q || c.nombre.toLowerCase().indexOf(q) >= 0; });
-      lista.innerHTML = filtradas.map(function(c){
-        var act = convActual == null ? (c.id === (convs[0] || {}).id) : (c.id === convActual);
+      var filas = [];
+      /* Conversaciones existentes */
+      convs.forEach(function(c){
+        var act = convActual == null ? (c.id === (convs[0] || {}).id && !cajeraPendiente) : (c.id === convActual);
         var ult = c.ultimo ? (c.ultimo.propio ? 'Tú: ' : '') + c.ultimo.texto : 'Sin mensajes';
-        return '<button type="button" class="chat-conv'+(act?' active':'')+'" data-id="'+c.id+'">'
-          + '<span class="chat-conv-ico">'+esc(ini(c.nombre))+'</span>'
-          + '<span class="chat-conv-txt"><b>'+esc(c.nombre)+'</b><small>'+esc(ult)+'</small></span>'
-          + (c.no_leidos ? '<span class="chat-pill">'+c.no_leidos+'</span>' : '')
+        filas.push({activo: act, id: c.id, cajera: null, nombre: c.nombre,
+                    sub: ult, no_leidos: c.no_leidos});
+      });
+      /* Contactos: cajeras que aún no tienen conversación */
+      (estado.cajeras_sin_conversacion || []).forEach(function(c){
+        var act = cajeraPendiente === c.id;
+        filas.push({activo: act, id: null, cajera: c.id, nombre: c.nombre,
+                    sub: 'Iniciar conversación', no_leidos: 0});
+      });
+      if (q) filas = filas.filter(function(f){ return f.nombre.toLowerCase().indexOf(q) >= 0; });
+      lista.innerHTML = filas.length ? filas.map(function(f){
+        return '<button type="button" class="chat-conv'+(f.activo?' active':'')+'"'
+          + (f.id ? ' data-id="'+f.id+'"' : ' data-cajera="'+f.cajera+'"')
+          + '>'
+          + '<span class="chat-conv-ico">'+esc(ini(f.nombre))+'</span>'
+          + '<span class="chat-conv-txt"><b>'+esc(f.nombre)+'</b><small>'+esc(f.sub)+'</small></span>'
+          + (f.no_leidos ? '<span class="chat-pill">'+f.no_leidos+'</span>' : '')
           + '</button>';
-      }).join('') || '<div class="text-center text-muted small py-4">Sin conversaciones</div>';
+      }).join('') : '<div class="text-center text-muted small py-4">Sin resultados</div>';
       lista.querySelectorAll('.chat-conv').forEach(function(b){
         b.addEventListener('click', function(){
-          convActual = Number(b.getAttribute('data-id'));
+          var cid = b.getAttribute('data-id');
+          if (cid){
+            convActual = Number(cid);
+            cajeraPendiente = null;
+            marcarLeido(convActual);
+          } else {
+            convActual = null;
+            cajeraPendiente = Number(b.getAttribute('data-cajera'));
+          }
           vista = 'mensajes';
-          marcarLeido(convActual);
           aplicarVista(); pintar();
         });
       });
     }
-    if (nueva && ES_ADMIN){
-      nueva.innerHTML = (estado.cajeras || []).map(function(c){
-        return '<option value="'+c.id+'">'+esc(c.nombre)+'</option>';
-      }).join('') || '<option value="">Sin cajeras</option>';
-      var elegida = Array.prototype.find.call(nueva.options, function(o){ return o.value === String(convActual); });
-      if (elegida) nueva.value = elegida.value;
-    }
     var activa = null;
     if (!ES_ADMIN) activa = convs[0] || null;
     else activa = convs.find(function(c){ return c.id === convActual; }) || convs[0] || null;
-    if (titulo) titulo.textContent = activa ? activa.nombre : 'Chat del negocio';
-    if (sub) sub.textContent = activa ? 'Mensajes en vivo · ' + activa.nombre : 'Mensajes en vivo';
-    if (!activa){ box.innerHTML = '<div class="text-center text-muted small my-auto">Todavía no hay mensajes.<br>Escribe el primero 👇</div>'; return; }
+    if (titulo){
+      if (ES_ADMIN && cajeraPendiente){
+        var cta = (estado.cajeras_sin_conversacion || []).find(function(c){ return c.id === cajeraPendiente; });
+        titulo.textContent = cta ? cta.nombre : 'Chat del negocio';
+      } else titulo.textContent = activa ? activa.nombre : 'Chat del negocio';
+    }
+    if (sub) sub.textContent = 'Mensajes en vivo';
+    if (!activa && !cajeraPendiente){ box.innerHTML = '<div class="text-center text-muted small my-auto">Todavía no hay mensajes.<br>Escribe el primero 👇</div>'; return; }
+    if (!activa){ box.innerHTML = '<div class="text-center text-muted small my-auto">Escribe el primer mensaje para '+ (titulo ? esc(titulo.textContent) : 'esta cajera') +' 👇</div>'; return; }
     var mensajes = activa.mensajes || [];
     box.innerHTML = mensajes.length ? mensajes.map(function(m){
       return '<div class="chat-msg '+(m.propio?'propio':'otro')+'">'
@@ -346,30 +362,17 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
     var payload = {texto: texto};
     if (ES_ADMIN){
       if (convActual) payload.conversacion_id = convActual;
-      else if (nueva && nueva.value) payload.cajera_id = nueva.value;
+      else if (cajeraPendiente) payload.cajera_id = cajeraPendiente;
     }
-    fetch(API, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+    fetch(API, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':tokenCsrf()},
       body:JSON.stringify(payload)}).then(function(r){ return r.json(); }).then(function(d){
-        if (d && d.mensaje && d.mensaje.conversacion_id) convActual = d.mensaje.conversacion_id;
+        if (d && d.mensaje && d.mensaje.conversacion_id){
+          convActual = d.mensaje.conversacion_id;
+          cajeraPendiente = null;
+        }
         vista = 'mensajes'; aplicarVista(); cargar();
       }).catch(function(){ inp.value = texto; });
   });
-  var btnNuevo = document.getElementById('chatNuevoBtn');
-  var btnToggle = document.getElementById('chatNuevoToggle');
-  if (btnToggle) btnToggle.addEventListener('click', function(){ W.classList.toggle('nueva-abierta'); });
-  if (btnNuevo && nueva){
-    btnNuevo.addEventListener('click', function(){
-      if (!nueva.value) return;
-      convActual = null;
-      fetch(API, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
-        body:JSON.stringify({texto:'Hola 👋', cajera_id:nueva.value})})
-        .then(function(r){ return r.json(); }).then(function(d){
-          if (d && d.mensaje) convActual = d.mensaje.conversacion_id;
-          W.classList.remove('nueva-abierta');
-          vista = 'mensajes'; aplicarVista(); cargar();
-        });
-    });
-  }
   if (buscador) buscador.addEventListener('input', pintar);
 
   /* Notificación nativa en la app Android (puente BizMasterApp) */

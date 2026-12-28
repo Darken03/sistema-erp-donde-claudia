@@ -72,6 +72,30 @@ class ChatTest(TestCase):
         self.assertEqual(api['total_no_leidos'], 1)
         self.assertEqual(len(api['conversaciones']), 1)
 
+    def test_cajeras_aparecen_como_contactos_sin_conversacion(self):
+        """El admin ve TODAS las cajeras en la lista, aunque nunca se le
+        haya escrito: sin conversación salen como contactos."""
+        self.client.login(username='chat_admin', password='x12345')
+        api = self.client.get(reverse('core:chat_api')).json()
+        nombres = {c['nombre'] for c in api['cajeras_sin_conversacion']}
+        self.assertIn(self.cajera.username, nombres)
+        self.assertIn(self.otra.username, nombres)
+        # Al escribirle a una, deja de ser contacto y pasa a conversación.
+        self._post(reverse('core:chat_api'),
+                   {'cajera_id': self.cajera.pk, 'texto': 'Hola'})
+        api = self.client.get(reverse('core:chat_api')).json()
+        self.assertEqual(len(api['conversaciones']), 1)
+        self.assertEqual(len(api['cajeras_sin_conversacion']), 1)
+
+    def test_widget_toma_csrf_de_la_cookie(self):
+        """Sin formulario en la página el POST daba 403: el token CSRF
+        debe leerse de la cookie y garantizarse con {% csrf_token %}."""
+        self.client.login(username='chat_admin', password='x12345')
+        html = self.client.get(reverse('core:chat')).content.decode()
+        self.assertIn('csrftoken=([^;]+)', html)     # lee la cookie
+        self.assertIn('name="csrfmiddlewaretoken"', html)  # garantiza la cookie
+        self.assertIn('tokenCsrf()', html)
+
     def test_cajera_no_puede_escribir_en_otra_conversacion(self):
         conv = ConversacionChat.objects.create(
             cajera=self.otra, cajera_nombre='Otra')

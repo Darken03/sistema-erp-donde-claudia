@@ -8981,7 +8981,8 @@ def chat(request):
     if es_admin:
         roles = set(PerfilUsuario.objects.filter(rol='cajero').values_list('user_id', flat=True))
         cajeras = [{'id': u.pk, 'nombre': _chat_nombre(u)}
-                   for u in User.objects.filter(is_active=True, pk__in=roles).order_by('username')]
+                   for u in User.objects.filter(is_active=True, pk__in=roles).order_by('username')
+                   if not _chat_es_admin(u)]
     return render(request, 'core/chat.html', {
         'es_admin': es_admin, 'cajeras': cajeras, 'abrir_chat': True})
 
@@ -9040,8 +9041,9 @@ def chat_api(request):
     except (TypeError, ValueError):
         desde_id = 0
     campo_leido = 'leido_por_admin' if es_admin else 'leido_por_cajera'
+    convs = _chat_conversaciones(usuario, es_admin)
     salida = []
-    for c in _chat_conversaciones(usuario, es_admin):
+    for c in convs:
         msgs = list(c.mensajes.filter(id__gt=desde_id).order_by('fecha')[:100])
         no_leidos = c.mensajes.filter(**{campo_leido: False}).exclude(
             remitente=usuario).count()
@@ -9058,12 +9060,22 @@ def chat_api(request):
         roles = set(PerfilUsuario.objects.filter(
             rol='cajero').values_list('user_id', flat=True))
         cajeras = [{'id': u.pk, 'nombre': _chat_nombre(u)}
-                   for u in User.objects.filter(is_active=True, pk__in=roles).order_by('username')]
+                   for u in User.objects.filter(is_active=True, pk__in=roles).order_by('username')
+                   if not _chat_es_admin(u)]
+    # Contactos del admin: cajeras que TODAVÍA no tienen conversación,
+    # para mostrarlas directamente en la lista (como los contactos de
+    # WhatsApp) y poder iniciar el chat sin buscarlas en un selector.
+    sin_conversacion = []
+    if es_admin:
+        con_conv = {c.cajera_id for c in convs}
+        sin_conversacion = [{'id': c['id'], 'nombre': c['nombre']}
+                            for c in cajeras if c['id'] not in con_conv]
     return JsonResponse({
         'es_admin': es_admin,
         'conversaciones': salida,
         'total_no_leidos': sum(c['no_leidos'] for c in salida),
         'cajeras': cajeras,
+        'cajeras_sin_conversacion': sin_conversacion,
     })
 
 
