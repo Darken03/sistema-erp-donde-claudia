@@ -10,8 +10,10 @@
         <form method="post" action="{% url 'core:ganancias_actualizar' %}" class="d-inline">
             {% csrf_token %}
             <input type="hidden" name="todo" value="1">
+            <input type="hidden" name="desde" value="{{ desde|date:'Y-m-d' }}">
+            <input type="hidden" name="hasta" value="{{ hasta|date:'Y-m-d' }}">
             <button type="submit" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-arrow-clockwise me-1"></i> Actualizar últimos 30 días
+                <i class="bi bi-arrow-clockwise me-1"></i> Guardar periodo
             </button>
         </form>
         <form method="post" action="{% url 'core:ganancias_actualizar' %}" class="d-inline">
@@ -27,14 +29,27 @@
 <form method="get" class="card border-0 shadow-sm mb-4">
     <div class="card-body p-3 d-flex align-items-end gap-3 flex-wrap">
         <div>
-            <label class="form-label small mb-1">Desde</label>
-            <input type="date" name="desde" class="form-control form-control-sm" value="{{ desde|date:'Y-m-d' }}">
+            <label class="form-label small mb-1">Periodo</label>
+            <select name="periodo" id="periodoSel" class="form-select form-select-sm" style="min-width:170px;"
+                    onchange="var r=document.getElementById('rangoFechas'); if(r) r.style.display=this.value==='rango'?'flex':'none';">
+                <option value="rango" {% if periodo == 'rango' %}selected{% endif %}>Por rango de fechas</option>
+                <option value="hoy" {% if periodo == 'hoy' %}selected{% endif %}>Hoy</option>
+                <option value="mes" {% if periodo == 'mes' %}selected{% endif %}>Mes actual</option>
+                <option value="ano" {% if periodo == 'ano' %}selected{% endif %}>Año actual</option>
+            </select>
         </div>
-        <div>
-            <label class="form-label small mb-1">Hasta</label>
-            <input type="date" name="hasta" class="form-control form-control-sm" value="{{ hasta|date:'Y-m-d' }}">
+        <div class="d-flex gap-3 flex-wrap" id="rangoFechas" {% if periodo != 'rango' %}style="display:none;"{% endif %}>
+            <div>
+                <label class="form-label small mb-1">Desde</label>
+                <input type="date" name="desde" class="form-control form-control-sm" value="{{ desde|date:'Y-m-d' }}">
+            </div>
+            <div>
+                <label class="form-label small mb-1">Hasta</label>
+                <input type="date" name="hasta" class="form-control form-control-sm" value="{{ hasta|date:'Y-m-d' }}">
+            </div>
         </div>
         <button type="submit" class="btn btn-outline-secondary btn-sm">Filtrar</button>
+        <small class="text-muted ms-auto">Mostrando {{ desde|date:'d/m/Y' }} – {{ hasta|date:'d/m/Y' }}</small>
     </div>
 </form>
 

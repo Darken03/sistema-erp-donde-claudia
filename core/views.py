@@ -3919,10 +3919,12 @@ def gasto_lista(request):
         gastos = gastos.filter(fecha_gasto__gte=inicio, fecha_gasto__lte=fin)
     elif periodo == 'mes':
         titulo = f'Gastos de {fecha.strftime("%B %Y")}'
-        gastos = gastos.filter(fecha_gasto__year=fecha.year, fecha_gasto__month=fecha.month)
+        inicio, fin = rango_mes_local(fecha)
+        gastos = gastos.filter(fecha_gasto__gte=inicio, fecha_gasto__lte=fin)
     elif periodo == 'ano':
         titulo = f'Gastos del ano {fecha.year}'
-        gastos = gastos.filter(fecha_gasto__year=fecha.year)
+        inicio, fin = rango_ano_local(fecha)
+        gastos = gastos.filter(fecha_gasto__gte=inicio, fecha_gasto__lte=fin)
     else:
         inicio, fin = _rango_fecha_local(fecha)
         titulo = f'Gastos del dia {fecha.strftime("%d/%m/%Y")}'
@@ -8501,39 +8503,115 @@ def conteo_decidir(request, pk):
 # ============================================================
 @requiere_admin
 def ganancias_lista(request):
-    hoy = timezone.localdate()
-    desde = hoy - timedelta(days=30)
-    hasta = hoy
-    try:
-        desde = date.fromisoformat(request.GET.get('desde'))
-    except (TypeError, ValueError):
-        pass
-    try:
-        hasta = date.fromisoformat(request.GET.get('hasta'))
-    except (TypeError, ValueError):
-        pass
-    if desde > hasta:
-        desde, hasta = hasta, desde
+    """Ganancias por periodo (hoy / mes / año / rango de fechas).
 
-    registros = GananciaDiaria.objects.filter(
-        fecha__gte=desde, fecha__lte=hasta).order_by('-fecha')
-    resumen = registros.aggregate(
-        total=Sum('total_ventas'),
-        bruta=Sum('ganancia_bruta'),
-        neta=Sum('ganancia_neta'),
-        costo=Sum('costo_ventas'),
-        gastos=Sum('gastos'),
-        bonos=Sum('bono_total'),
-        ventas=Sum('num_ventas'),
-        fiadas=Sum('ventas_fiadas'),
-        ganancia_fiada=Sum('ganancia_fiada'),
-        cobranzas=Sum('cobranzas_deudas'),
-    )
-    ultimo = registros.first()
-    resumen['pendiente'] = ultimo.deuda_pendiente if ultimo else Decimal('0')
-    bonos = BonoCajeraDiario.objects.filter(
-        fecha__gte=desde, fecha__lte=hasta
-    ).select_related('empleado').order_by('-fecha', '-bono')
+    Los registros guardados se reutilizan cuando existen; los días sin
+    `GananciaDiaria` se calculan AL VUELO con `calcular_dia(aplicar=False)`
+    para que cualquier filtro muestre información aunque nadie haya
+    pulsado «Actualizar» para ese periodo.
+    """
+    from collections import defaultdict
+    from .ganancias import calcular_dia
+
+    hoy = timezone.localdate()
+    periodo = (request.GET.get('periodo') or 'rango').strip().lower()
+    if periodo not in ('hoy', 'mes', 'ano', 'rango'):
+        periodo = 'rango'
+
+    if periodo == 'hoy':
+        desde = hasta = hoy
+    elif periodo == 'mes':
+        desde = hoy.replace(day=1)
+        hasta = hoy
+    elif periodo == 'ano':
+        desde = hoy.replace(month=1, day=1)
+        hasta = hoy
+    else:
+        desde = hoy - timedelta(days=30)
+        hasta = hoy
+        try:
+            desde = date.fromisoformat(request.GET.get('desde'))
+        except (TypeError, ValueError):
+            pass
+        try:
+            hasta = date.fromisoformat(request.GET.get('hasta'))
+        except (TypeError, ValueError):
+            pass
+        if desde > hasta:
+            desde, hasta = hasta, desde
+    # Tope de seguridad para no recorrer años enteros de golpe.
+    if (hasta - desde).days > 366:
+        hasta = desde + timedelta(days=366)
+
+    # 1) Registros y bonos ya guardados en el periodo (rápido).
+    existentes = {r.fecha: r for r in GananciaDiaria.objects.filter(
+        fecha__gte=desde, fecha__lte=hasta)}
+    bonos_por_dia = defaultdict(list)
+    for b in BonoCajeraDiario.objects.filter(
+            fecha__gte=desde, fecha__lte=hasta).select_related('empleado'):
+        bonos_por_dia[b.fecha].append({
+            'fecha': b.fecha,
+            'empleado_nombre': b.empleado_nombre,
+            'total_ventas': b.total_ventas,
+            'umbral': b.umbral,
+            'bono': b.bono,
+        })
+
+    # 2) Días sin registro: calcular en vivo sin escribir en la BD.
+    umbral = Decimal(settings.BONO_VENTAS_UMBRAL)
+    calculados = []
+    dia = desde
+    while dia <= hasta:
+        r = existentes.get(dia)
+        if r is not None:
+            calculados.append({
+                'fecha': dia,
+                'total_ventas': r.total_ventas,
+                'ventas_fiadas': r.ventas_fiadas,
+                'cobranzas_deudas': r.cobranzas_deudas,
+                'num_ventas': r.num_ventas,
+                'efectivo': r.efectivo,
+                'transferencia': r.transferencia,
+                'costo_ventas': r.costo_ventas,
+                'ganancia_bruta': r.ganancia_bruta,
+                'gastos': r.gastos,
+                'ganancia_neta': r.ganancia_neta,
+                'margen_porcentaje': r.margen_porcentaje,
+                'bono_total': r.bono_total,
+                'deuda_pendiente': r.deuda_pendiente,
+            })
+        else:
+            c = calcular_dia(dia, aplicar=False)
+            calculados.append(c)
+            for b in c.get('bonos', []):
+                bonos_por_dia[dia].append({
+                    'fecha': dia,
+                    'empleado_nombre': b['empleado_nombre'],
+                    'total_ventas': b['total_ventas'],
+                    'umbral': c['umbral'],
+                    'bono': b['bono'],
+                })
+        dia += timedelta(days=1)
+
+    registros = list(reversed(calculados))
+    def _suma(clave):
+        return sum((d[clave] for d in calculados), Decimal('0'))
+
+    resumen = {
+        'total': _suma('total_ventas'),
+        'bruta': _suma('ganancia_bruta'),
+        'neta': _suma('ganancia_neta'),
+        'costo': _suma('costo_ventas'),
+        'gastos': _suma('gastos'),
+        'bonos': _suma('bono_total'),
+        'ventas': sum(d['num_ventas'] for d in calculados),
+        'fiadas': _suma('ventas_fiadas'),
+        'ganancia_fiada': _suma('ganancia_fiada'),
+        'cobranzas': _suma('cobranzas_deudas'),
+        'pendiente': calculados[-1]['deuda_pendiente'] if calculados else Decimal('0'),
+    }
+    bonos = [b for f in sorted(bonos_por_dia, reverse=True)
+             for b in sorted(bonos_por_dia[f], key=lambda x: -x['bono'])]
     return render(request, 'core/ganancias_lista.html', {
         'registros': registros,
         'resumen': resumen,
@@ -8541,7 +8619,8 @@ def ganancias_lista(request):
         'desde': desde,
         'hasta': hasta,
         'hoy': hoy,
-        'umbral': Decimal(settings.BONO_VENTAS_UMBRAL),
+        'periodo': periodo,
+        'umbral': umbral,
         'porcentaje': Decimal(settings.BONO_VENTAS_PORCENTAJE) * 100,
     })
 
@@ -8582,7 +8661,20 @@ def ganancias_actualizar(request):
     fecha_str = request.POST.get('fecha')
     if request.POST.get('todo'):
         desde = hoy - timedelta(days=30)
-        resultados = calcular_rango(desde, hoy, aplicar=True)
+        hasta = hoy
+        try:
+            desde = date.fromisoformat(request.POST.get('desde') or '')
+        except (TypeError, ValueError):
+            pass
+        try:
+            hasta = date.fromisoformat(request.POST.get('hasta') or '')
+        except (TypeError, ValueError):
+            pass
+        if desde > hasta:
+            desde, hasta = hasta, desde
+        if (hasta - desde).days > 366:
+            hasta = desde + timedelta(days=366)
+        resultados = calcular_rango(desde, hasta, aplicar=True)
         messages.success(
             request, f'Ganancias de {len(resultados)} día(s) actualizadas.')
     else:
