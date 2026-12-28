@@ -111,6 +111,13 @@ class MostradorCarruselTest(TestCase):
         # Reloj: 12 h con AM/PM y una hora más (Cuba no cambió la hora)
         self.assertContains(r, 'AJUSTE_HORAS = 1')
         self.assertContains(r, "'PM' : 'AM'")
+        # Blindaje para Smart TV: lluvia acotada, polling sin colas,
+        # aviso de reconexión y recarga por reposo/memoria.
+        self.assertContains(r, 'carRain.childElementCount >= 22')
+        self.assertContains(r, 'pollEnCurso')
+        self.assertContains(r, 'mostrarReconectando')
+        self.assertContains(r, 'id="reconectando"')
+        self.assertContains(r, 'visibilitychange')
 
     def test_formulario_producto_tiene_pleca_carrusel(self):
         r = self.client.get(reverse('core:producto_editar', args=[self.p3.pk]))

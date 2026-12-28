@@ -64,6 +64,13 @@
   .screen-tag { font-size:11px; opacity:.55; margin-top:2px; }
 
   /* ===== Contenido ===== */
+  /* Aviso de reconexión (TV con cortes de Wi-Fi / servidor) */
+  .reconectando { display:none; position:fixed; bottom:14px; left:50%; transform:translateX(-50%);
+    z-index:60; background:rgba(20,20,32,.88); color:#fff; padding:8px 18px; border-radius:99px;
+    font-size:13px; font-weight:600; border:1px solid rgba(255,255,255,.2);
+    box-shadow:0 6px 24px rgba(0,0,0,.4); }
+  .reconectando.show { display:block; }
+
   .cd-content { flex:1; display:flex; flex-direction:column; padding:28px 40px 20px; overflow:hidden; min-height:0; }
   .cd-scroll { flex:1; overflow-y:auto; min-height:0; scrollbar-width:none; padding:4px 2px 10px; }
   .cd-scroll::-webkit-scrollbar { display:none; }
@@ -317,6 +324,7 @@
   <div class="bg"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div id="festEmojis"></div></div>
   <div id="confetti"></div>
   <div id="addedToast"></div>
+  <div id="reconectando" class="reconectando">📡 Reconectando con el servidor…</div>
 
   <header class="cd-header">
     <div class="logo-ring"><img src="{% static 'img/logo-donde-clau.png' %}" alt="Donde Clau"></div>
@@ -442,14 +450,26 @@
   if (!FEST_EMOJIS.length) FEST_EMOJIS = ['✨', '⭐', '🎁', '🎉'];
   function gotaEmoji(){
     if (!carRain) return;
+    /* TV con poca memoria / temporizadores ralentizados: podar nodos
+       viejos y tope máximo para que el DOM nunca crezca sin límite. */
+    var ahora = Date.now();
+    var nodos = carRain.childNodes;
+    for (var k = nodos.length - 1; k >= 0; k--){
+      var viejo = nodos[k];
+      if (!viejo.dataset || (ahora - Number(viejo.dataset.ts || 0)) > 6000){
+        viejo.remove();
+      }
+    }
+    if (carRain.childElementCount >= 22) return;
     var s = document.createElement('span');
+    s.dataset.ts = String(ahora);
     s.textContent = FEST_EMOJIS[Math.floor(Math.random() * FEST_EMOJIS.length)];
     s.style.left = (Math.random() * 98) + '%';
     s.style.fontSize = (20 + Math.random() * 26) + 'px';
     s.style.animationDuration = (2.6 + Math.random() * 2.2) + 's';
     s.style.animationDelay = (Math.random() * .3) + 's';
     carRain.appendChild(s);
-    setTimeout(function(){ s.remove(); }, 5500);
+    setTimeout(function(){ if (s.parentNode) s.remove(); }, 5500);
   }
 
   function tarjetaHtml(p, idx){
@@ -708,14 +728,40 @@
     footMsg.textContent = items.length + (items.length === 1 ? ' producto en el carrito' : ' productos en el carrito');
   }
 
+  /* Polling tolerante a cortes de red de la Smart TV:
+     - nunca acumula peticiones simultáneas (si una se cuelga, timeout 5 s);
+     - avisa «Reconectando…» tras 2 fallos;
+     - tras 5 fallos seguidos recarga la página para recuperar la conexión. */
+  var pollEnCurso = false, fallosSeguidos = 0, recargando = false;
+  function mostrarReconectando(on){
+    var el = document.getElementById('reconectando');
+    if (el) el.classList.toggle('show', !!on);
+  }
   function poll(){
-    fetch(ESTADO_URL, {cache:'no-store'}).then(function(r){
+    if (pollEnCurso || recargando) return;
+    pollEnCurso = true;
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var t = ctrl ? setTimeout(function(){ ctrl.abort(); }, 5000) : null;
+    function terminar(){ pollEnCurso = false; if (t) clearTimeout(t); }
+    fetch(ESTADO_URL, {cache:'no-store', signal: ctrl ? ctrl.signal : undefined}).then(function(r){
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      liveDot.classList.remove('off');
       return r.json();
     }).then(function(d){
+      fallosSeguidos = 0;
+      mostrarReconectando(false);
+      liveDot.classList.remove('off');
       if (d) render(d.items || [], d.total || 0, d.mensaje || 'vacio');
-    }).catch(function(){ liveDot.classList.add('off'); });
+      terminar();
+    }).catch(function(){
+      fallosSeguidos++;
+      liveDot.classList.add('off');
+      if (fallosSeguidos >= 5){
+        if (!recargando){ recargando = true; terminar(); location.reload(); }
+        return;
+      }
+      if (fallosSeguidos >= 2) mostrarReconectando(true);
+      terminar();
+    });
   }
   poll();
   setInterval(poll, 1000);
@@ -723,6 +769,12 @@
   window.addEventListener('resize', function(){
     if (carouselOn && carouselData) pintarCarrusel(carouselData);
   });
+  /* Las Smart TV congelan pestañas en reposo o acumulan memoria tras
+     horas encendidas: recargar al volver y una vez por hora. */
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden) location.reload();
+  });
+  setTimeout(function(){ location.reload(); }, 60 * 60 * 1000);
 })();
 </script>
 </body>
