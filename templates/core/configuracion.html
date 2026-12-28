@@ -40,6 +40,11 @@
                     <i class="bi bi-globe me-1"></i>Regional
                 </a>
             </li>
+            <li class="nav-item">
+                <a class="nav-link {% if tab == 'usuarios' %}active{% endif %}" href="?tab=usuarios">
+                    <i class="bi bi-people me-1"></i>Usuarios
+                </a>
+            </li>
         </ul>
     </div>
 </div>
@@ -232,6 +237,86 @@
         </div>
     </div>
 </form>
+
+{% elif tab == 'usuarios' %}
+{# ---- Tab Usuarios: todos los usuarios del sistema ---- #}
+<h4 class="mb-3"><i class="bi bi-people me-1"></i>Usuarios del sistema</h4>
+<div class="alert alert-info py-2 small">
+    <i class="bi bi-info-circle me-1"></i>
+    Los usuarios <strong>desactivados</strong> no pueden iniciar sesión y <strong>desaparecen de los contactos del chat</strong>
+    (ideal para retirar usuarios de prueba sin borrar su historial).
+</div>
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Usuario</th><th>Nombre</th><th>Rol</th>
+                    <th class="text-end">Ventas</th><th>Estado</th>
+                    <th>Último acceso</th><th style="min-width:290px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for u in usuarios %}
+                <tr{% if not u.obj.is_active %} class="table-light"{% endif %}>
+                    <td class="fw-bold">{{ u.obj.username }}{% if u.obj.pk == request.user.pk %} <span class="badge bg-primary">Tú</span>{% endif %}</td>
+                    <td>{{ u.obj.get_full_name|default:"—" }}</td>
+                    <td>
+                        {% if u.obj.pk == request.user.pk %}
+                            <span class="badge bg-success">{{ u.rol_display }}</span>
+                        {% else %}
+                        <form method="post" class="d-flex gap-1 align-items-center">
+                            {% csrf_token %}
+                            <input type="hidden" name="form_kind" value="usuarios_rol">
+                            <input type="hidden" name="user_id" value="{{ u.obj.pk }}">
+                            <select name="rol" class="form-select form-select-sm" style="width:auto;">
+                                <option value="cajero" {% if u.rol == 'cajero' %}selected{% endif %}>Cajera</option>
+                                <option value="almacenero" {% if u.rol == 'almacenero' %}selected{% endif %}>Almacenero</option>
+                                <option value="admin" {% if u.rol == 'admin' %}selected{% endif %}>Administrador</option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Guardar</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td class="text-end mono">{{ u.ventas }}</td>
+                    <td>{% if u.obj.is_active %}<span class="badge bg-success">Activo</span>{% else %}<span class="badge bg-secondary">Desactivado</span>{% endif %}</td>
+                    <td class="text-muted small">{{ u.obj.last_login|date:"d/m/Y H:i"|default:"nunca" }}</td>
+                    <td>
+                        {% if u.obj.pk != request.user.pk %}
+                        <div class="d-flex gap-1 flex-wrap">
+                            <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="form_kind" value="usuarios_toggle">
+                                <input type="hidden" name="user_id" value="{{ u.obj.pk }}">
+                                {% if u.obj.is_active %}
+                                <button type="submit" class="btn btn-sm btn-outline-warning"
+                                        onclick="return confirm('¿Desactivar a {{ u.obj.username }}? No podrá entrar y desaparecerá del chat.');">
+                                    <i class="bi bi-slash-circle me-1"></i>Desactivar
+                                </button>
+                                {% else %}
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    <i class="bi bi-check-circle me-1"></i>Activar
+                                </button>
+                                {% endif %}
+                            </form>
+                            <form method="post" class="d-flex gap-1">
+                                {% csrf_token %}
+                                <input type="hidden" name="form_kind" value="usuarios_password">
+                                <input type="hidden" name="user_id" value="{{ u.obj.pk }}">
+                                <input type="password" name="password" class="form-control form-control-sm" placeholder="Nueva contraseña" style="width:150px;" minlength="5" required>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">Cambiar</button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No hay usuarios registrados.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 
 {% else %}
 {# ---- Tab Almacenes ---- #}

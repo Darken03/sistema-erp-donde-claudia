@@ -5106,6 +5106,66 @@ def configuracion(request):
             for err in errores[:5]:
                 messages.warning(request, f"No se pudo convertir: {err}")
             return redirect(f"{reverse_configuracion()}?tab=tienda")
+        if form_kind == 'usuarios_toggle':
+            # Módulo de usuarios: desactivar quita el acceso Y lo oculta
+            # del chat (los de prueba dejan de aparecer como contactos).
+            try:
+                uid = int(request.POST.get('user_id') or 0)
+            except (TypeError, ValueError):
+                uid = 0
+            u = User.objects.filter(pk=uid).first()
+            if u is None:
+                messages.error(request, 'Usuario no encontrado.')
+            elif u.pk == request.user.pk:
+                messages.error(request, 'No puede desactivar su propio usuario.')
+            else:
+                u.is_active = not u.is_active
+                u.save(update_fields=['is_active'])
+                if u.is_active:
+                    messages.success(request, f"Usuario '{u.username}' activado.")
+                else:
+                    messages.success(
+                        request,
+                        f"Usuario '{u.username}' desactivado: ya no puede entrar "
+                        'y desaparece de los contactos del chat.')
+            return redirect(f"{reverse_configuracion()}?tab=usuarios")
+        if form_kind == 'usuarios_rol':
+            try:
+                uid = int(request.POST.get('user_id') or 0)
+            except (TypeError, ValueError):
+                uid = 0
+            u = User.objects.filter(pk=uid).first()
+            rol = (request.POST.get('rol') or '').strip()
+            validos = dict(PerfilUsuario.ROLES)
+            if u is None:
+                messages.error(request, 'Usuario no encontrado.')
+            elif rol not in validos:
+                messages.error(request, 'Rol inválido.')
+            elif u.pk == request.user.pk and rol != 'admin':
+                messages.error(request, 'No puede quitarse a sí mismo el rol de administrador.')
+            else:
+                perfil, _ = PerfilUsuario.objects.get_or_create(user=u)
+                perfil.rol = rol
+                perfil.save()
+                messages.success(
+                    request, f"Rol de '{u.username}' cambiado a {validos[rol]}.")
+            return redirect(f"{reverse_configuracion()}?tab=usuarios")
+        if form_kind == 'usuarios_password':
+            try:
+                uid = int(request.POST.get('user_id') or 0)
+            except (TypeError, ValueError):
+                uid = 0
+            u = User.objects.filter(pk=uid).first()
+            pw = (request.POST.get('password') or '').strip()
+            if u is None:
+                messages.error(request, 'Usuario no encontrado.')
+            elif len(pw) < 5:
+                messages.error(request, 'La contraseña debe tener al menos 5 caracteres.')
+            else:
+                u.set_password(pw)
+                u.save()
+                messages.success(request, f"Contraseña de '{u.username}' actualizada.")
+            return redirect(f"{reverse_configuracion()}?tab=usuarios")
         if form_kind == 'tienda':
             f = ConfigTiendaForm(request.POST, request.FILES, instance=cfg)
         elif form_kind == 'apariencia':
@@ -5133,6 +5193,23 @@ def configuracion(request):
         d = por_alm.get(a.pk, {'productos': 0, 'valor': Decimal('0')})
         a.info_productos = d['productos']
         a.info_valor = d['valor']
+    # Pestaña Usuarios: listado completo del sistema (con rol y estado).
+    usuarios = []
+    if tab == 'usuarios':
+        ventas_por = dict(
+            Venta.objects.values('cajero').annotate(n=Count('id'))
+            .values_list('cajero', 'n'))
+        for u in User.objects.order_by('username'):
+            try:
+                perfil = u.perfil
+            except PerfilUsuario.DoesNotExist:
+                perfil = None
+            usuarios.append({
+                'obj': u,
+                'rol': perfil.rol if perfil else '',
+                'rol_display': perfil.get_rol_display() if perfil else 'Sin perfil',
+                'ventas': ventas_por.get(u.pk, 0),
+            })
     return render(request, 'core/configuracion.html', {
         'cfg': cfg, 'tab': tab,
         'modos_operacion': ConfiguracionTienda.MODOS_OPERACION,
@@ -5144,6 +5221,7 @@ def configuracion(request):
         'puntos_venta': list(
             PuntoVenta.objects.select_related('almacen').order_by('nombre')),
         'multi': Almacen.objects.filter(activo=True).count() > 1,
+        'usuarios': usuarios,
     })
 
 
@@ -8969,7 +9047,11 @@ def _chat_ser_mensaje(m, usuario):
 
 def _chat_conversaciones(usuario, es_admin):
     if es_admin:
-        return list(ConversacionChat.objects.order_by('-actualizada')[:60])
+        # Ocultar conversaciones de usuarios DESACTIVADOS (los de prueba
+        # desaparecen del chat; su historial queda en la base de datos).
+        return list(ConversacionChat.objects.filter(
+            Q(cajera__isnull=True) | Q(cajera__is_active=True)
+        ).order_by('-actualizada')[:60])
     return list(ConversacionChat.objects.filter(cajera=usuario).order_by('-actualizada')[:10])
 
 
