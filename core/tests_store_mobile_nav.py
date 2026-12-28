@@ -84,7 +84,7 @@ class StoreBottomNavTest(TestCase):
         # El drawer de categorías cubre toda la pantalla, sobre la barra inferior.
         self.assertIn('.nav-m-drawer { z-index:1320;', CSS)
         self.assertIn('.nav-m-backdrop { z-index:1310;', CSS)
-        self.assertIn('.ml-row { flex-wrap:nowrap; padding:10px 12px;', CSS)  # header en 1 sola fila
-        self.assertIn('.ml-brand .t2 { display:block; font-size:9.5px; }', CSS)
-        self.assertIn('scroll-margin-top:76px', CSS)
+        self.assertIn('.ml-row { flex-wrap:nowrap; padding:14px 12px;', CSS)  # header en 1 sola fila
+        self.assertIn('.ml-brand .t2 { display:block; font-size:10.5px; }', CSS)
+        self.assertIn('scroll-margin-top:96px', CSS)
 
