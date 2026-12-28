@@ -110,6 +110,37 @@ class ChatTest(TestCase):
         # El sondeo nunca pisa la elección del usuario:
         self.assertIn('if (convActual == null && !cajeraPendiente', html)
 
+    def test_mas_de_100_mensajes_muestra_los_recientes(self):
+        """Regresión: el API devolvía los PRIMEROS 100 mensajes; al pasar
+        ese tope los nuevos dejaban de aparecer (vista congelada en los
+        viejos: los chats parecían trocarse). Debe devolver los ÚLTIMOS
+        100, con los lados propio/otro alternando para cada lector."""
+        conv = ConversacionChat.objects.create(
+            cajera=self.cajera, cajera_nombre='Cajera')
+        for i in range(105):
+            MensajeChat.objects.create(
+                conversacion=conv,
+                remitente=(self.admin if i % 2 == 0 else self.cajera),
+                remitente_nombre=('Admin' if i % 2 == 0 else 'Cajera'),
+                texto='Mensaje %d' % i)
+
+        self.client.login(username='chat_admin', password='x12345')
+        msgs = self.client.get(reverse('core:chat_api')).json()['conversaciones'][0]['mensajes']
+        self.assertEqual(len(msgs), 100)
+        # El MÁS RECIENTE (el 104) debe estar; el más viejo (0) ya no.
+        self.assertEqual(msgs[-1]['texto'], 'Mensaje 104')
+        self.assertEqual(msgs[0]['texto'], 'Mensaje 5')
+        # Lados correctos para el admin: los suyos propios a la derecha.
+        self.assertTrue(msgs[-1]['propio'])      # 104 = par = admin
+        self.assertFalse(msgs[-2]['propio'])    # 103 = impar = cajera
+
+        self.client.login(username='chat_cajera', password='x12345')
+        msgs = self.client.get(reverse('core:chat_api')).json()['conversaciones'][0]['mensajes']
+        self.assertEqual(len(msgs), 100)
+        # Lados INVERTIDOS para la cajera: el mismo mensaje 104 a su izquierda.
+        self.assertFalse(msgs[-1]['propio'])
+        self.assertTrue(msgs[-2]['propio'])
+
     def test_cajera_no_puede_escribir_en_otra_conversacion(self):
         conv = ConversacionChat.objects.create(
             cajera=self.otra, cajera_nombre='Otra')

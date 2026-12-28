@@ -9044,7 +9044,11 @@ def chat_api(request):
     convs = _chat_conversaciones(usuario, es_admin)
     salida = []
     for c in convs:
-        msgs = list(c.mensajes.filter(id__gt=desde_id).order_by('fecha')[:100])
+        # Los ÚLTIMOS 100 mensajes (los más recientes): antes se devolvían
+        # los primeros 100 y, al pasar de ese tope, los mensajes nuevos
+        # dejaban de aparecer y la vista se congelaba en los viejos.
+        msgs = list(c.mensajes.filter(id__gt=desde_id).order_by('-fecha')[:100])
+        msgs.reverse()
         no_leidos = c.mensajes.filter(**{campo_leido: False}).exclude(
             remitente=usuario).count()
         ultimo = c.mensajes.order_by('-id').first()
