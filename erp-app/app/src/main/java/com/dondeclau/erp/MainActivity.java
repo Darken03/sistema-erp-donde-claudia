@@ -1,14 +1,24 @@
 package com.dondeclau.erp;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.provider.Settings;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
@@ -19,22 +29,26 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 /**
- * BizMaster ERP — todo el sistema en una app.
+ * BizMaster ERP — todo el sistema en una app, con notificaciones del chat.
  *
- * Carga la raíz del ERP: login la primera vez y de ahí a TODAS las
- * interfaces (POS, administración, reportes, almacén...).
- *
- * - La sesión (cookie) persiste: inicia sesión una sola vez.
- * - Subida de archivos nativa: fotos de productos desde cámara/galería.
- * - Descargas nativas: tickets PDF, listados imprimibles, respaldos.
- * - Botón ATRÁS: retrocede en la app; doble toque para salir.
- * - Pantalla siempre encendida (tablet de caja) y reconexión automática.
+ * - Carga la raíz del ERP: login la primera vez y de ahí a TODAS las
+ *   interfaces (POS, administración, reportes, chat...).
+ * - Sesión persistente (cookie guardada a disco al pausar).
+ * - Subida de archivos nativa (fotos de productos) y descargas nativas.
+ * - Notificaciones flotantes del chat con el TONO POR DEFECTO del
+ *   dispositivo: el JS de la web llama a BizMasterApp.notificar(...) al
+ *   detectar mensajes nuevos; la app muestra la notificación (heads-up,
+ *   sonido y vibración) y al tocarla abre directamente /chat/.
+ * - Botón ATRÁS: retrocede en el ERP; doble toque para salir.
+ * - Pantalla siempre encendida y reconexión automática.
  */
 public class MainActivity extends Activity {
 
+    private static final String CANAL_CHAT = "bizm_chat";
     private WebView web;
     private ValueCallback<Uri[]> archivoCallback;
     private static final int SUBIR_ARCHIVO = 1001;
+    private static final int PERMISO_NOTIF = 2001;
     private long atrasPresionado = 0;
     private final Handler handler = new Handler();
     private final Runnable reintentar = new Runnable() {
@@ -47,13 +61,98 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Tablet de caja: que la pantalla no se apague mientras se vende.
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        crearWebView();
+        crearCanalNotificaciones();
+        pedirPermisoNotificaciones();
+        crearWebView(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        crearWebView(intent);
+    }
+
+    private void crearCanalNotificaciones() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel canal = new NotificationChannel(
+                    CANAL_CHAT, "Mensajes del negocio", NotificationManager.IMPORTANCE_HIGH);
+            canal.setDescription("Mensajes del chat entre administrador y cajeras");
+            // Tono por defecto del dispositivo + vibra: notificación flotante
+            // tipo WhatsApp (IMPORTANCE_HIGH = heads-up).
+            canal.setSound(Settings.System.DEFAULT_NOTIFICATION_URI, null);
+            canal.enableVibration(true);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.createNotificationChannel(canal);
+        }
+    }
+
+    private void pedirPermisoNotificaciones() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, PERMISO_NOTIF);
+        }
+    }
+
+    /** Puente llamado desde la web del chat para mostrar una notificación nativa. */
+    private class PuenteJS {
+        @JavascriptInterface
+        public void notificar(String titulo, String mensaje, String ruta) {
+            try {
+                mostrarNotificacion(titulo, mensaje, ruta);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void mostrarNotificacion(String titulo, String mensaje, String ruta) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Intent abrir = new Intent(this, MainActivity.class);
+        abrir.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        abrir.putExtra("ruta", (ruta == null || ruta.isEmpty()) ? "/chat/" : ruta);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = PendingIntent.getActivity(this, 100, abrir, flags);
+
+        Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
+                ? new Notification.Builder(this, CANAL_CHAT)
+                : new Notification.Builder(this);
+        b.setSmallIcon(android.R.drawable.ic_dialog_email)
+                .setContentTitle(titulo == null ? "Mensaje nuevo" : titulo)
+                .setContentText(mensaje == null ? "" : mensaje)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE)
+                .setCategory(Notification.CATEGORY_MESSAGE);
+        if (Build.VERSION.SDK_INT < 26) {
+            b.setPriority(Notification.PRIORITY_HIGH);
+        }
+        nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+    }
+
+    private String urlInicial(Intent intent) {
+        String base = getString(R.string.erp_url);
+        try {
+            String ruta = (intent != null) ? intent.getStringExtra("ruta") : null;
+            if (ruta != null && ruta.startsWith("/")) {
+                return base + ruta.substring(1);
+            }
+        } catch (Exception ignored) {
+        }
+        return base;
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private void crearWebView() {
+    private void crearWebView(Intent intent) {
+        if (web != null) {
+            try {
+                web.destroy();
+            } catch (Exception ignored) {
+            }
+        }
         web = new WebView(this);
         setContentView(web);
         WebSettings s = web.getSettings();
@@ -63,29 +162,26 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        CookieManager cm = CookieManager.getInstance();
-        cm.setAcceptCookie(true);
+        web.addJavascriptInterface(new PuenteJS(), "BizMasterApp");
+        CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedError(WebView view, int errorCode, String desc, String url) {
-                // Sin red: reintentar en 5 s.
                 handler.removeCallbacks(reintentar);
                 handler.postDelayed(reintentar, 5000);
             }
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                // (API 26+) El WebView murió: recrearlo.
                 handler.removeCallbacks(reintentar);
                 try {
                     web.destroy();
                 } catch (Exception ignored) {
                 }
-                crearWebView();
+                crearWebView(null);
                 return true;
             }
         });
-        // Subir fotos de productos: abrir el selector nativo.
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
@@ -105,7 +201,6 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        // Descargas nativas: PDF de tickets, listados, respaldos...
         web.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
             try {
                 DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
@@ -126,7 +221,7 @@ public class MainActivity extends Activity {
                         Toast.LENGTH_SHORT).show();
             }
         });
-        web.loadUrl(getString(R.string.erp_url));
+        web.loadUrl(urlInicial(intent));
     }
 
     @Override
@@ -156,8 +251,6 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // ATRÁS retrocede dentro del ERP; para salir, dos toques seguidos
-        // (evita cerrar el POS por accidente en plena venta).
         if (web != null && web.canGoBack()) {
             web.goBack();
             return;
@@ -173,8 +266,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        // Guardar la cookie de sesión a disco: la sesión sobrevive a
-        // que Android mate la app.
         try {
             CookieManager.getInstance().flush();
         } catch (Exception ignored) {

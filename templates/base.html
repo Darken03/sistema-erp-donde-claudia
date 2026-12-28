@@ -278,6 +278,9 @@
         } catch(e){}
     })();
     </script>
+    {% if request.user.is_authenticated and request.resolver_match.url_name != 'pos' and request.resolver_match.url_name != 'chat' %}
+    {% include "core/_chat_widget.html" with es_admin=request.user.perfil.es_admin %}
+    {% endif %}
     {% block extra_js %}{% endblock %}
 </body>
 </html>

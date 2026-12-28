@@ -638,6 +638,7 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
   <!-- ===== Offline bar + Pay bar ===== -->
   <div class="pos-offbar" id="offlineBar"><i class="bi bi-wifi-off"></i><span>Sin conexión — puedes seguir vendiendo. <b id="offlineBarCount">0</b> venta(s) pendientes.</span><button type="button" onclick="syncOfflineQueue(true)">Reintentar sync</button></div>
   <div class="pos-paybar">
+    {% include "core/_chat_widget.html" with pos=True es_admin=request.user.perfil.es_admin %}
     <span class="pos-online on" id="onlineInd"><span class="dot"></span><span id="onlineTxt">Online</span></span>
     <div class="vdiv"></div>
     <a class="pos-action" href="{% if es_admin %}{% url 'core:dashboard' %}{% else %}{% url 'core:mi_panel' %}{% endif %}"><i class="bi bi-house"></i><span class="txt">Inicio</span></a>
@@ -652,6 +653,7 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
   <nav class="pos-tabbar">
     <a href="{% if es_admin %}{% url 'core:dashboard' %}{% else %}{% url 'core:mi_panel' %}{% endif %}"><i class="bi bi-house" style="font-size:20px;"></i><span>Inicio</span></a>
     <button type="button" class="active" onclick="document.getElementById('posShell').scrollIntoView()"><i class="bi bi-cart3" style="font-size:20px;"></i><span>Carrito</span><span class="tbadge" id="mobileCartCount">0</span></button>
+    <button type="button" onclick="var b=document.getElementById('chatAbrir'); if(b) b.click();"><i class="bi bi-chat-dots" style="font-size:20px;"></i><span>Chat</span></button>
     <button type="button" data-bs-toggle="modal" data-bs-target="#misVentasModal"><i class="bi bi-receipt" style="font-size:20px;"></i><span>Ventas</span></button>
     <button type="button" data-bs-toggle="modal" data-bs-target="#registrarGastoModal"><i class="bi bi-list" style="font-size:20px;"></i><span>Más</span></button>
   </nav>

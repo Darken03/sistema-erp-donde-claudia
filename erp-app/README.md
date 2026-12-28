@@ -15,6 +15,13 @@ Sin dependencias externas: WebView del sistema + sesión persistente.
   el selector de Android (galería o cámara).
 - **Descargas nativas**: tickets PDF, listados imprimibles y respaldos van
   a la carpeta **Descargas** con notificación del sistema.
+- **Notificaciones del chat**: al llegar un mensaje nuevo aparece una
+  notificación flotante (heads-up) con el **tono por defecto del
+  dispositivo** y vibración; al tocarla abre directamente el chat.
+  Android 13+ pide permiso de notificaciones la primera vez.
+- **Firma estable**: usa una clave propia incluida en el repo, así que las
+  actualizaciones se instalan **encima** de la app anterior sin desinstalar
+  ni perder la sesión.
 - **ATRÁS inteligente**: retrocede dentro del sistema (menús, POS); para
   salir hay que pulsarlo dos veces — no se cierra el POS por accidente.
 - **Pantalla siempre encendida** (pensado para la tablet de caja) y

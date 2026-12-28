@@ -163,6 +163,11 @@ urlpatterns = [
     path('apps-internas/descargar/<str:nombre>/', views.apps_admin_descargar, name='apps_admin_descargar'),
     # Estadísticas del negocio (solo admins).
     path('estadisticas/', views.estadisticas, name='estadisticas'),
+    # Chat interno admin ↔ cajeras.
+    path('chat/', views.chat, name='chat'),
+    path('chat/api/', views.chat_api, name='chat_api'),
+    path('chat/marcar-leido/', views.chat_marcar_leido, name='chat_marcar_leido'),
+    path('chat/notificaciones/', views.chat_notificaciones, name='chat_notificaciones'),
     path('store/api/estado/', views.store_api_estado, name='store_api'),
     path('store/api/producto/<int:pk>/', views.store_producto_detalle, name='store_producto_api'),
     path('mostrador/estado/', views.mostrador_estado, name='mostrador_estado'),

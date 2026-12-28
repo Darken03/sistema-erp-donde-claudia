@@ -1834,3 +1834,41 @@ class RetiroFondoProveedor(models.Model):
 
     def __str__(self):
         return f'Retiro ${self.monto} · {self.fecha:%d/%m/%Y}'
+
+
+class ConversacionChat(models.Model):
+    """Conversación privada entre el administrador y una cajera (una por cajera)."""
+    cajera = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='conversaciones_chat')
+    cajera_nombre = models.CharField(max_length=200, blank=True, default='')
+    actualizada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Conversación de chat'
+        verbose_name_plural = 'Conversaciones de chat'
+        ordering = ['-actualizada']
+
+    def __str__(self):
+        return self.cajera_nombre or 'Cajera eliminada'
+
+
+class MensajeChat(models.Model):
+    """Mensaje dentro de una conversación admin ↔ cajera."""
+    conversacion = models.ForeignKey(
+        ConversacionChat, on_delete=models.CASCADE, related_name='mensajes')
+    remitente = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True)
+    remitente_nombre = models.CharField(max_length=200, blank=True, default='')
+    texto = models.TextField()
+    leido_por_admin = models.BooleanField(default=False)
+    leido_por_cajera = models.BooleanField(default=False)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Mensaje de chat'
+        verbose_name_plural = 'Mensajes de chat'
+        ordering = ['fecha']
+
+    def __str__(self):
+        return f'{self.remitente_nombre}: {self.texto[:40]}'

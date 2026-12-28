@@ -29,7 +29,7 @@ from .models import (
     ConteoRecepcion, ConteoRecepcionLinea, RetiroFondoProveedor,
     ALMACEN_PROVEEDOR, almacen_proveedor_nombre, Almacen, ConfiguracionTienda,
     get_almacen_unico, AlmacenStock, AlmacenEntrada, AlmacenTraslado, AlmacenMovimiento,
-    PuntoVenta,
+    PuntoVenta, ConversacionChat, MensajeChat,
 )
 from .forms import (
     ProductoForm, CategoriaForm, CategoriaTiendaForm, EmpleadoForm, PresentacionFormSet,
@@ -8934,4 +8934,183 @@ def transferencias_lista(request):
         'es_multi_pos': modo_actual() == 'multi_pos',
         'puntos_venta': puntos_venta,
         'pos_actual': pos_actual,
+    })
+
+
+# ============================================================
+# CHAT INTERNO — administrador ↔ cajeras (con notificaciones)
+# ============================================================
+def _chat_es_admin(user):
+    try:
+        return bool(user.perfil.es_admin)
+    except Exception:
+        return bool(user.is_superuser)
+
+
+def _chat_nombre(user):
+    if not user:
+        return 'Usuario eliminado'
+    try:
+        return nombre_usuario(user)
+    except Exception:
+        return (user.get_full_name() or user.username).strip()
+
+
+def _chat_ser_mensaje(m, usuario):
+    return {
+        'id': m.id,
+        'conversacion_id': m.conversacion_id,
+        'remitente': m.remitente_nombre or 'Usuario eliminado',
+        'texto': m.texto,
+        'hora': timezone.localtime(m.fecha).strftime('%H:%M'),
+        'propio': (m.remitente_id == usuario.pk),
+    }
+
+
+def _chat_conversaciones(usuario, es_admin):
+    if es_admin:
+        return list(ConversacionChat.objects.order_by('-actualizada')[:60])
+    return list(ConversacionChat.objects.filter(cajera=usuario).order_by('-actualizada')[:10])
+
+
+@login_required
+def chat(request):
+    """Pantalla completa del chat (destino al tocar una notificación)."""
+    es_admin = _chat_es_admin(request.user)
+    cajeras = []
+    if es_admin:
+        roles = set(PerfilUsuario.objects.filter(rol='cajero').values_list('user_id', flat=True))
+        cajeras = [{'id': u.pk, 'nombre': _chat_nombre(u)}
+                   for u in User.objects.filter(is_active=True, pk__in=roles).order_by('username')]
+    return render(request, 'core/chat.html', {
+        'es_admin': es_admin, 'cajeras': cajeras, 'abrir_chat': True})
+
+
+@login_required
+def chat_api(request):
+    """GET: conversaciones/mensajes (incrementales por desde_id).
+       POST: enviar un mensaje {texto, conversacion_id|cajera_id}.
+    """
+    usuario = request.user
+    es_admin = _chat_es_admin(usuario)
+    if request.method == 'POST':
+        try:
+            datos = json.loads(request.body)
+        except Exception:
+            datos = request.POST
+        texto = str(datos.get('texto') or '').strip()[:1000]
+        if not texto:
+            return JsonResponse({'error': 'Escriba un mensaje.'}, status=400)
+        conv = None
+        if not es_admin and datos.get('conversacion_id'):
+            try:
+                cid_ajeno = int(datos.get('conversacion_id'))
+            except (TypeError, ValueError):
+                return JsonResponse({'error': 'No permitido.'}, status=403)
+            if not ConversacionChat.objects.filter(
+                    pk=cid_ajeno, cajera=usuario).exists():
+                return JsonResponse({'error': 'No permitido.'}, status=403)
+        if es_admin:
+            cid = datos.get('conversacion_id')
+            cajera_id = datos.get('cajera_id')
+            if cid:
+                conv = ConversacionChat.objects.filter(pk=cid).first()
+            elif cajera_id:
+                cajera = User.objects.filter(pk=cajera_id).first()
+                if cajera is None:
+                    return JsonResponse({'error': 'Cajera no encontrada.'}, status=404)
+                conv, _ = ConversacionChat.objects.get_or_create(
+                    cajera=cajera, defaults={'cajera_nombre': _chat_nombre(cajera)})
+        else:
+            conv, _ = ConversacionChat.objects.get_or_create(
+                cajera=usuario, defaults={'cajera_nombre': _chat_nombre(usuario)})
+        if conv is None:
+            return JsonResponse({'error': 'Conversación no encontrada.'}, status=404)
+        if not es_admin and conv.cajera_id != usuario.pk:
+            return JsonResponse({'error': 'No permitido.'}, status=403)
+        msg = MensajeChat.objects.create(
+            conversacion=conv, remitente=usuario,
+            remitente_nombre=_chat_nombre(usuario), texto=texto,
+            leido_por_admin=es_admin, leido_por_cajera=not es_admin)
+        ConversacionChat.objects.filter(pk=conv.pk).update(actualizada=timezone.now())
+        return JsonResponse({'ok': True, 'mensaje': _chat_ser_mensaje(msg, usuario)})
+
+    try:
+        desde_id = int(request.GET.get('desde_id') or 0)
+    except (TypeError, ValueError):
+        desde_id = 0
+    campo_leido = 'leido_por_admin' if es_admin else 'leido_por_cajera'
+    salida = []
+    for c in _chat_conversaciones(usuario, es_admin):
+        msgs = list(c.mensajes.filter(id__gt=desde_id).order_by('fecha')[:100])
+        no_leidos = c.mensajes.filter(**{campo_leido: False}).exclude(
+            remitente=usuario).count()
+        ultimo = c.mensajes.order_by('-id').first()
+        salida.append({
+            'id': c.pk,
+            'nombre': c.cajera_nombre or (_chat_nombre(c.cajera) if c.cajera_id else 'Cajera eliminada'),
+            'no_leidos': no_leidos,
+            'ultimo': _chat_ser_mensaje(ultimo, usuario) if ultimo else None,
+            'mensajes': [_chat_ser_mensaje(m, usuario) for m in msgs],
+        })
+    cajeras = []
+    if es_admin:
+        roles = set(PerfilUsuario.objects.filter(
+            rol='cajero').values_list('user_id', flat=True))
+        cajeras = [{'id': u.pk, 'nombre': _chat_nombre(u)}
+                   for u in User.objects.filter(is_active=True, pk__in=roles).order_by('username')]
+    return JsonResponse({
+        'es_admin': es_admin,
+        'conversaciones': salida,
+        'total_no_leidos': sum(c['no_leidos'] for c in salida),
+        'cajeras': cajeras,
+    })
+
+
+@login_required
+@require_POST
+def chat_marcar_leido(request):
+    """Marca como leídos los mensajes de una conversación para este rol."""
+    es_admin = _chat_es_admin(request.user)
+    campo = 'leido_por_admin' if es_admin else 'leido_por_cajera'
+    cid = request.POST.get('conversacion_id')
+    qs = MensajeChat.objects.exclude(remitente=request.user)
+    if cid:
+        conv = ConversacionChat.objects.filter(pk=cid).first()
+        if conv is None or (not es_admin and conv.cajera_id != request.user.pk):
+            return JsonResponse({'error': 'No permitido.'}, status=403)
+        qs = qs.filter(conversacion=conv)
+    elif not es_admin:
+        qs = qs.filter(conversacion__cajera=request.user)
+    actualizados = qs.filter(**{campo: False}).update(**{campo: True})
+    return JsonResponse({'ok': True, 'marcados': actualizados})
+
+
+@login_required
+def chat_notificaciones(request):
+    """Sondeo ligero para la app Android: devuelve el último mensaje
+    NO LEÍDO de otra persona, posterior a `desde_id`."""
+    usuario = request.user
+    es_admin = _chat_es_admin(usuario)
+    campo = 'leido_por_admin' if es_admin else 'leido_por_cajera'
+    try:
+        desde_id = int(request.GET.get('desde_id') or 0)
+    except (TypeError, ValueError):
+        desde_id = 0
+    qs = MensajeChat.objects.filter(**{campo: False}).exclude(
+        remitente=usuario).filter(id__gt=desde_id)
+    if not es_admin:
+        qs = qs.filter(conversacion__cajera=usuario)
+    msg = qs.order_by('-id').select_related('conversacion').first()
+    total = qs.count()
+    if msg is None:
+        return JsonResponse({'hay': False, 'total': 0})
+    titulo = 'Chat del negocio' if es_admin else (msg.remitente_nombre or 'Administrador')
+    return JsonResponse({
+        'hay': True,
+        'total': total,
+        'id': msg.id,
+        'titulo': titulo,
+        'texto': msg.texto[:140],
+        'conversacion_id': msg.conversacion_id,
     })
