@@ -77,6 +77,7 @@ html[data-theme="dark"] .stat-card .sic.amber { background:rgba(245,158,11,.16);
     <a href="{% url 'core:productos_listado_imprimir' %}" class="quick-card"><span class="qic" style="background:#e8e4ff;color:#5b3fd4;"><i class="bi bi-boxes"></i></span><div><div class="qtitle">Existencias</div><div class="qsub">Listado por categoría</div></div></a>
     <a href="{% url 'core:fondo_proveedor' %}" class="quick-card"><span class="qic" style="background:var(--success-soft);color:var(--success-dark);"><i class="bi bi-wallet2"></i></span><div><div class="qtitle">Fondo del proveedor</div><div class="qsub">{% if fondo.categoria %}{{ fondo.categoria.nombre }} · Saldo: ${{ fondo.saldo|floatformat:2 }}{% else %}Configure la categoría{% endif %}</div></div></a>
     <a href="{% url 'core:estadisticas' %}" class="quick-card"><span class="qic" style="background:#e8f0fe;color:#1a73e8;"><i class="bi bi-graph-up-arrow"></i></span><div><div class="qtitle">Estadísticas</div><div class="qsub">Ventas, visitas y más</div></div></a>
+    <a href="{% url 'core:apps_admin' %}" class="quick-card"><span class="qic" style="background:#eafaf0;color:#128c7e;"><i class="bi bi-phone"></i></span><div><div class="qtitle">Apps</div><div class="qsub">Descargar APK</div></div></a>
 </div>
 
 <!-- Top 5 Productos mas vendidos hoy -->

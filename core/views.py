@@ -1272,12 +1272,14 @@ def apps_cliente(request):
     })
 
 
-@requiere_admin
+@login_required
 def apps_admin(request):
-    """Página PROTEGIDA (admins): apps internas del negocio.
+    """Página de descarga de las apps internas del negocio.
 
-    Lista los APK subidos a media/apps/administrativas/ y explica
-    cómo publicar versiones nuevas.
+    Accesible a TODO el personal con sesión (admins y cajeras): la
+    cajera puede descargarse la app del ERP ella misma cuando hay una
+    versión nueva, sin intervención del administrador. Las instrucciones
+    de publicación solo se muestran a admins.
     """
     from django.urls import reverse as _reverse
     apks = _listar_apks(APPS_TIPO_ADMIN)
@@ -1320,9 +1322,9 @@ def apps_cliente_descargar(request, nombre):
     return _servir_apk(request, APPS_TIPO_CLIENTE, nombre)
 
 
-@requiere_admin
+@login_required
 def apps_admin_descargar(request, nombre):
-    """Descarga (admins) de una app interna del negocio."""
+    """Descarga (personal con sesión) de una app interna del negocio."""
     return _servir_apk(request, APPS_TIPO_ADMIN, nombre)
 
 

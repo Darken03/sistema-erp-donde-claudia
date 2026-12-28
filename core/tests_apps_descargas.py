@@ -76,39 +76,59 @@ class AppsDescargasTest(TestCase):
         r = self.client.get('/apps/descargar/../app.apk/')
         self.assertEqual(r.status_code, 404)
 
-    def test_pagina_administrativa_protegida(self):
+    def test_pagina_accesible_a_todo_el_personal(self):
+        """Cualquier usuario con sesión (admin o cajera) puede entrar para
+        descargarse la app ella misma; anónimos van al login."""
         url = reverse('core:apps_admin')
-        # Anónimo → login; cajero → POS.
         self.assertEqual(self.client.get(url).status_code, 302)
         self.client.login(username='apps_cajero', password='x12345')
-        self.assertEqual(self.client.get(url).status_code, 302)
-        # Admin → 200 con la app interna y la de clientes juntas.
-        self._subir('administrativas', 'bizmaster-erp-1.0.apk')
-        self._subir('cliente', 'tienda-donde-clau-1.0.apk')
-        self.client.login(username='apps_admin', password='x12345')
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'Bizmaster Erp')
-        self.assertContains(r, 'Tienda Donde Clau')  # también lista la pública
-        self.assertContains(r, 'administrativas/')
+        # La cajera ve el aviso de descarga, NO las instrucciones de publicar.
+        self.assertContains(r, 'Descargar APK')
+        self.assertNotContains(r, 'Publicar una versión nueva')
+        # El admin sí ve las instrucciones.
+        self.client.login(username='apps_admin', password='x12345')
+        r = self.client.get(url)
+        self.assertContains(r, 'Publicar una versión nueva')
 
-    def test_descarga_administrativa_solo_para_admins(self):
+    def test_descarga_administrativa_para_personal(self):
         self._subir('administrativas', 'bizmaster-erp-1.0.apk')
         url = reverse('core:apps_admin_descargar', args=['bizmaster-erp-1.0.apk'])
-        # Anónimo y cajero no pueden; admin sí.
+        # Anónimo no puede; cajera y admin sí.
         self.assertEqual(self.client.get(url).status_code, 302)
         self.client.login(username='apps_cajero', password='x12345')
-        self.assertEqual(self.client.get(url).status_code, 302)
-        self.client.login(username='apps_admin', password='x12345')
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r['Content-Type'], 'application/vnd.android.package-archive')
+        self.client.login(username='apps_admin', password='x12345')
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_boton_descarga_discreto_en_los_paneles(self):
+        """Discreto: tarjeta pequeña en el Dashboard (admin), botón al
+        final del panel de la cajera y en el menú del avatar del POS."""
+        self.client.login(username='apps_admin', password='x12345')
+        r = self.client.get(reverse('core:dashboard'))
+        self.assertContains(r, reverse('core:apps_admin'))
+        self.assertContains(r, 'Descargar APK')
+        # Panel de la cajera (necesita ficha de empleado y turno abierto).
+        from .models import Empleado, Turno
+        emp, _ = Empleado.objects.get_or_create(user=self.cajero, salario=0)
+        Turno.objects.get_or_create(empleado=emp, abierto=True)
+        self.client.login(username='apps_cajero', password='x12345')
+        r = self.client.get(reverse('core:mi_panel'))
+        self.assertContains(r, 'Descargar la app del negocio')
+        r = self.client.get(reverse('core:pos'))
+        self.assertContains(r, 'Descargar la app')
 
     def test_boton_de_apps_dentro_de_configuracion(self):
         self.client.login(username='apps_admin', password='x12345')
-        # El botón vive en Configuración, no en el menú lateral.
+        # El botón vive en Configuración (admins) y como tarjeta discreta del
+        # Dashboard; NO como entrada del menú lateral.
         r = self.client.get(reverse('core:configuracion'))
         self.assertContains(r, reverse('core:apps_admin'))
         self.assertContains(r, 'Apps del negocio')
         r = self.client.get(reverse('core:dashboard'))
-        self.assertNotContains(r, 'href="/apps-internas/"')
+        self.assertNotIn('<a class="nav-link " href="/apps-internas/"',
+                         r.content.decode())
+        self.assertContains(r, 'Descargar APK')  # tarjeta del quick-grid

@@ -6,11 +6,14 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <h2 class="mb-0"><i class="bi bi-phone me-2"></i>Apps del negocio</h2>
+    {% if request.user.perfil.es_admin %}
     <a href="{{ url_publica }}" target="_blank" class="btn btn-outline-primary">
         <i class="bi bi-box-arrow-up-right me-1"></i> Ver página pública de clientes
     </a>
+    {% endif %}
 </div>
 
+{% if request.user.perfil.es_admin %}
 <div class="alert alert-info d-flex gap-2 align-items-start py-2">
     <i class="bi bi-cloud-arrow-up mt-1"></i>
     <div class="small">
@@ -23,6 +26,16 @@
         la página muestra nombre, versión y fecha automáticamente.
     </div>
 </div>
+{% else %}
+<div class="alert alert-success d-flex gap-2 align-items-start py-2">
+    <i class="bi bi-arrow-down-circle mt-1"></i>
+    <div class="small">
+        Si hay una <strong>versión nueva</strong>, descarga el APK aquí mismo con el botón
+        <strong>«Descargar APK»</strong> e instálalo <strong>encima</strong> de la app que ya
+        tienes (no hace falta desinstalar; se conserva tu sesión).
+    </div>
+</div>
+{% endif %}
 
 <h4 class="mb-3"><i class="bi bi-shield-lock me-1"></i> Apps administrativas <small class="text-muted fs-6">— solo personal con acceso</small></h4>
 
