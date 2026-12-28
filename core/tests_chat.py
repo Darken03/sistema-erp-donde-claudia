@@ -96,6 +96,20 @@ class ChatTest(TestCase):
         self.assertIn('name="csrfmiddlewaretoken"', html)  # garantiza la cookie
         self.assertIn('tokenCsrf()', html)
 
+    def test_no_se_trocan_los_mensajes_entre_conversaciones(self):
+        """Regresión: al elegir un contacto nuevo, el panel NO debe
+        mostrar la conversación más reciente, ni el sondeo debe saltar
+        de conversación mientras se escribe (los mensajes del otro chat
+        aparecían mezclados a la derecha)."""
+        self.client.login(username='chat_admin', password='x12345')
+        html = self.client.get(reverse('core:chat')).content.decode()
+        # Sin «fallback» ciego a la conversación más reciente:
+        self.assertNotIn('|| convs[0] || null', html)
+        # El fallback solo aplica sin contacto nuevo elegido:
+        self.assertIn('if (!activa && !cajeraPendiente && convs.length)', html)
+        # El sondeo nunca pisa la elección del usuario:
+        self.assertIn('if (convActual == null && !cajeraPendiente', html)
+
     def test_cajera_no_puede_escribir_en_otra_conversacion(self):
         conv = ConversacionChat.objects.create(
             cajera=self.otra, cajera_nombre='Otra')

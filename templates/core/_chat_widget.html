@@ -324,7 +324,13 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
     }
     var activa = null;
     if (!ES_ADMIN) activa = convs[0] || null;
-    else activa = convs.find(function(c){ return c.id === convActual; }) || convs[0] || null;
+    else {
+      activa = convs.find(function(c){ return c.id === convActual; }) || null;
+      // Sin conversación elegida y sin contacto nuevo: la más reciente.
+      // Con un CONTACTO nuevo elegido: NUNCA mostrar otra conversación
+      // (ese era el bug: los mensajes del otro chat se mezclaban aquí).
+      if (!activa && !cajeraPendiente && convs.length) activa = convs[0];
+    }
     if (titulo){
       if (ES_ADMIN && cajeraPendiente){
         var cta = (estado.cajeras_sin_conversacion || []).find(function(c){ return c.id === cajeraPendiente; });
@@ -349,7 +355,12 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
     fetch(API, {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){
       if (d && d.conversaciones){
         estado = d;
-        if (!convActual && d.conversaciones.length) convActual = d.conversaciones[0].id;
+        // Auto-elegir la más reciente SOLO si no hay elección del usuario:
+        // si está escribiendo a un contacto nuevo (cajeraPendiente) o ya
+        // eligió un chat, el sondeo NO debe trocarle la conversación.
+        if (convActual == null && !cajeraPendiente && d.conversaciones.length){
+          convActual = d.conversaciones[0].id;
+        }
         if (panel.style.display === 'flex') pintar();
       }
     }).catch(function(){});
