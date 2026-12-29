@@ -176,6 +176,12 @@ html[data-theme="dark"] #chatWidget .chat-mensajes { background:#0e1620; }
 html[data-theme="dark"] #chatWidget .chat-msg.otro { background:rgb(36,49,64); color:#f1f1f6; }
 html[data-theme="dark"] #chatWidget .chat-msg.propio { background:#005c4b; color:#f1f1f6; }
 #chatWidget .chat-msg .meta { display:block; font-size:10.5px; color:#667; margin-bottom:3px; }
+#chatWidget .chat-meta-row { display:flex; align-items:center; justify-content:flex-end; gap:2px; margin-top:4px; }
+#chatWidget .chat-checks { font-size:13px; line-height:1; color:#8a8f95; }
+#chatWidget .chat-checks.text-info { color:#34b7f4; }
+#chatWidget .meta-hora { font-size:10.5px; color:rgba(31,31,44,.5); }
+#chatWidget .chat-msg.otro .meta-hora { color:var(--ink-3,#8d8da0); }
+html[data-theme="dark"] #chatWidget .meta-hora { color:rgba(241,241,246,.55); }
 #chatWidget .chat-msg.propio .meta { text-align:right; color:#4b6b56; }
 html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
 #chatWidget .chat-enviar {
@@ -342,10 +348,16 @@ html[data-theme="dark"] #chatWidget .chat-msg .meta { color:#9db0c4; }
     if (!activa){ box.innerHTML = '<div class="text-center text-muted small my-auto">Escribe el primer mensaje para '+ (titulo ? esc(titulo.textContent) : 'esta cajera') +' 👇</div>'; return; }
     var mensajes = activa.mensajes || [];
     box.innerHTML = mensajes.length ? mensajes.map(function(m){
+      var checks = '';
+      if (m.propio){
+        if (m.estado === 'leido') checks = '<span class="chat-checks text-info" title="Visto"><i class="bi bi-check2-all"></i></span>';
+        else if (m.estado === 'entregado') checks = '<span class="chat-checks" title="Entregado"><i class="bi bi-check2-all"></i></span>';
+        else checks = '<span class="chat-checks" title="Enviado"><i class="bi bi-check2"></i></span>';
+      }
       return '<div class="chat-msg '+(m.propio?'propio':'otro')+'">'
         + (m.propio ? '' : '<span class="meta">'+esc(m.remitente)+' · '+esc(m.hora)+'</span>')
         + esc(m.texto)
-        + (m.propio ? '<span class="meta">'+esc(m.hora)+'</span>' : '')
+        + '<span class="chat-meta-row">'+checks+'<span class="meta-hora">'+esc(m.hora)+'</span></span>'
         + '</div>';
     }).join('') : '<div class="text-center text-muted small my-auto">Sin mensajes todavía</div>';
     box.scrollTop = box.scrollHeight;

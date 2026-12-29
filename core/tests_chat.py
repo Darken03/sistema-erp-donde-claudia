@@ -141,6 +141,42 @@ class ChatTest(TestCase):
         self.assertFalse(msgs[-1]['propio'])
         self.assertTrue(msgs[-2]['propio'])
 
+    def test_palomitas_enviado_entregado_y_leido(self):
+        """✓ enviado · ✓✓ gris entregado (el otro descargó) · ✓✓ azul leído."""
+        conv = ConversacionChat.objects.create(
+            cajera=self.cajera, cajera_nombre='Cajera')
+
+        # 1) Admin escribe → estado inicial: enviado (nadie ha descargado).
+        self.client.login(username='chat_admin', password='x12345')
+        r = self._post(reverse('core:chat_api'),
+                       {'conversacion_id': conv.pk, 'texto': 'Hola cajera'})
+        self.assertEqual(r.json()['mensaje']['estado'], 'enviado')
+
+        # 2) La cajera abre su chat (descarga) → el admin ya ve «entregado».
+        self.client.login(username='chat_cajera', password='x12345')
+        self.client.get(reverse('core:chat_api'))
+        self.client.login(username='chat_admin', password='x12345')
+        api = self.client.get(reverse('core:chat_api')).json()
+        self.assertEqual(api['conversaciones'][0]['mensajes'][0]['estado'],
+                         'entregado')
+
+        # 3) La cajera marca leído → el admin ve ✓✓ azul (leído).
+        self.client.login(username='chat_cajera', password='x12345')
+        self.client.post(reverse('core:chat_marcar_leido'),
+                         {'conversacion_id': conv.pk})
+        self.client.login(username='chat_admin', password='x12345')
+        api = self.client.get(reverse('core:chat_api')).json()
+        self.assertEqual(api['conversaciones'][0]['mensajes'][0]['estado'],
+                         'leido')
+
+    def test_widget_renderiza_palomitas(self):
+        self.client.login(username='chat_admin', password='x12345')
+        html = self.client.get(reverse('core:chat')).content.decode()
+        self.assertIn("m.estado === 'leido'", html)
+        self.assertIn("m.estado === 'entregado'", html)
+        self.assertIn('bi-check2-all', html)
+        self.assertIn('bi-check2"', html)  # ✓ simple = enviado
+
     def test_cajera_no_puede_escribir_en_otra_conversacion(self):
         conv = ConversacionChat.objects.create(
             cajera=self.otra, cajera_nombre='Otra')

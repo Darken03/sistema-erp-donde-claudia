@@ -79,6 +79,29 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {
         }
+        pedirExcepcionBateria();
+    }
+
+    /**
+     * Xiaomi/Huawei/similar MATAN servicios en segundo plano por ahorro
+     * de batería: sin esta excepción las notificaciones dejan de llegar.
+     * Pide al usuario (una vez) excluir la app del optimizador.
+     */
+    private void pedirExcepcionBateria() {
+        try {
+            if (Build.VERSION.SDK_INT >= 23) {
+                android.os.PowerManager pm =
+                        (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                String paquete = getPackageName();
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(paquete)) {
+                    Intent intent = new Intent(
+                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            android.net.Uri.parse("package:" + paquete));
+                    startActivity(intent);
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override

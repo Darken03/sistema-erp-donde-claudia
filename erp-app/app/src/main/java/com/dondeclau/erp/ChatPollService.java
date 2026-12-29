@@ -34,8 +34,8 @@ import java.net.URL;
 public class ChatPollService extends Service {
 
     private static final String CANAL_SILENTE = "bizm_servicio";
-    private static final long INTERVALO_MS = 60L * 1000L;
-    private static final long INTERVALO_ERROR_MS = 5L * 60L * 1000L;
+    private static final long INTERVALO_MS = 20L * 1000L;
+    private static final long INTERVALO_ERROR_MS = 90L * 1000L;
     private Thread hilo;
     private volatile boolean vivo = true;
 
@@ -48,13 +48,12 @@ public class ChatPollService extends Service {
     public void onCreate() {
         super.onCreate();
         crearCanalSilencioso();
+        // Notificación PERMANENTE invisible: Android la exige mientras el
+        // servicio viva, pero la dejamos sin texto ni icono en la barra
+        // (canal IMPORTANCE_MIN): solo una línea muda abajo del panel.
         Notification n = construirBase(getApplicationContext(), CANAL_SILENTE,
-                "Escuchando mensajes del chat", "", false).build();
-        if (Build.VERSION.SDK_INT >= 26) {
-            startForeground(2001, n);
-        } else {
-            startForeground(2001, n);
-        }
+                "", "", false).build();
+        startForeground(2001, n);
     }
 
     @Override
@@ -171,6 +170,7 @@ public class ChatPollService extends Service {
         b.setSmallIcon(android.R.drawable.ic_dialog_email)
                 .setContentTitle(titulo)
                 .setContentText(texto)
+                .setShowWhen(false)
                 .setOngoing(true);
         if (!alta && Build.VERSION.SDK_INT < 26) {
             b.setPriority(Notification.PRIORITY_MIN);

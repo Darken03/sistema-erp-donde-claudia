@@ -9073,8 +9073,8 @@ def _chat_nombre(user):
         return (user.get_full_name() or user.username).strip()
 
 
-def _chat_ser_mensaje(m, usuario):
-    return {
+def _chat_ser_mensaje(m, usuario, conv=None, es_admin=False):
+    dato = {
         'id': m.id,
         'conversacion_id': m.conversacion_id,
         'remitente': m.remitente_nombre or 'Usuario eliminado',
@@ -9082,6 +9082,24 @@ def _chat_ser_mensaje(m, usuario):
         'hora': timezone.localtime(m.fecha).strftime('%H:%M'),
         'propio': (m.remitente_id == usuario.pk),
     }
+    if dato['propio'] and conv is not None:
+        # Palomitas estilo WhatsApp para los mensajes PROPIOS:
+        #   enviado  ✓        — guardado en el servidor
+        #   entregado ✓✓ gris — el dispositivo del otro hizo descarga (poll)
+        #   leído    ✓✓ azul  — el otro abrió la conversación (marcar leído)
+        if es_admin:
+            leido = m.leido_por_cajera
+            descarga = conv.descarga_cajera_at
+        else:
+            leido = m.leido_por_admin
+            descarga = conv.descarga_admin_at
+        if leido:
+            dato['estado'] = 'leido'
+        elif descarga is not None and m.fecha <= descarga:
+            dato['estado'] = 'entregado'
+        else:
+            dato['estado'] = 'enviado'
+    return dato
 
 
 def _chat_conversaciones(usuario, es_admin):
@@ -9155,14 +9173,25 @@ def chat_api(request):
             remitente_nombre=_chat_nombre(usuario), texto=texto,
             leido_por_admin=es_admin, leido_por_cajera=not es_admin)
         ConversacionChat.objects.filter(pk=conv.pk).update(actualizada=timezone.now())
-        return JsonResponse({'ok': True, 'mensaje': _chat_ser_mensaje(msg, usuario)})
+        conv.refresh_from_db()
+        return JsonResponse({'ok': True, 'mensaje': _chat_ser_mensaje(
+            msg, usuario, conv=conv, es_admin=es_admin)})
 
     try:
         desde_id = int(request.GET.get('desde_id') or 0)
     except (TypeError, ValueError):
         desde_id = 0
     campo_leido = 'leido_por_admin' if es_admin else 'leido_por_cajera'
+    campo_descarga = 'descarga_admin_at' if es_admin else 'descarga_cajera_at'
     convs = _chat_conversaciones(usuario, es_admin)
+    # Este dispositivo acaba de descargar los mensajes: marca la palomita
+    # ✓✓ «entregado» para lo que la otra parte me escribió.
+    if convs:
+        ahora = timezone.now()
+        ConversacionChat.objects.filter(pk__in=[c.pk for c in convs]).update(
+            **{campo_descarga: ahora})
+        for c in convs:
+            setattr(c, campo_descarga, ahora)
     salida = []
     for c in convs:
         # Los ÚLTIMOS 100 mensajes (los más recientes): antes se devolvían
@@ -9177,8 +9206,8 @@ def chat_api(request):
             'id': c.pk,
             'nombre': c.cajera_nombre or (_chat_nombre(c.cajera) if c.cajera_id else 'Cajera eliminada'),
             'no_leidos': no_leidos,
-            'ultimo': _chat_ser_mensaje(ultimo, usuario) if ultimo else None,
-            'mensajes': [_chat_ser_mensaje(m, usuario) for m in msgs],
+            'ultimo': _chat_ser_mensaje(ultimo, usuario, conv=c, es_admin=es_admin) if ultimo else None,
+            'mensajes': [_chat_ser_mensaje(m, usuario, conv=c, es_admin=es_admin) for m in msgs],
         })
     cajeras = []
     if es_admin:

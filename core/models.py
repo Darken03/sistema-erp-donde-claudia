@@ -1843,6 +1843,10 @@ class ConversacionChat(models.Model):
         related_name='conversaciones_chat')
     cajera_nombre = models.CharField(max_length=200, blank=True, default='')
     actualizada = models.DateTimeField(auto_now=True)
+    # Cuándo descargó cada parte los mensajes por última vez (su dispositivo
+    # hizo poll): sirve para las palomitas ✓✓ «entregado».
+    descarga_admin_at = models.DateTimeField(null=True, blank=True)
+    descarga_cajera_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = 'Conversación de chat'
