@@ -4144,7 +4144,7 @@ def entrada_eliminar(request, pk):
         return redirect('core:entrada_lista')
     numero = entrada.numero_entrada
     cantidad = entrada.cantidad
-    fecha = entrada.fecha_entrada.date()
+    fecha = timezone.localtime(entrada.fecha_entrada).date()
     with transaction.atomic():
         producto = Producto.objects.select_for_update().get(pk=entrada.producto_id)
         if producto.stock < cantidad:
@@ -4404,7 +4404,7 @@ def almacen_entrada_cancelar(request, pk):
     producto = entrada.producto
     cantidad = entrada.cantidad
     numero = entrada.numero_entrada
-    fecha_qs = entrada.fecha_entrada.date().isoformat()
+    fecha_qs = timezone.localtime(entrada.fecha_entrada).date().isoformat()
     with transaction.atomic():
         stock = _stock_de(producto, entrada.almacen)
         disponible = stock.cantidad if stock else Decimal('0')
@@ -4615,7 +4615,9 @@ def almacen_traslado_cancelar(request, pk):
     producto = traslado.producto
     cantidad = traslado.cantidad
     numero = traslado.numero_traslado
-    fecha = traslado.fecha_traslado.date()
+    # Fecha LOCAL del traslado: entre las 19:00 y la medianoche cubana el
+    # UTC ya cambió de día y `.date()` crudo bloqueaba (o no) el día malo.
+    fecha = timezone.localtime(traslado.fecha_traslado).date()
     fecha_qs = fecha.isoformat()
     if InventarioDiario.objects.filter(
             producto=producto, fecha=fecha, cerrado=True).exists():
