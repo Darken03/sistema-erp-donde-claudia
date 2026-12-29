@@ -145,6 +145,8 @@ urlpatterns = [
     path('fondo-proveedor/', views.fondo_proveedor, name='fondo_proveedor'),
     path('turnos/<int:pk>/arqueo/recontar/', views.arqueo_recontar, name='arqueo_recontar'),
     path('conteos/<int:pk>/decidir/', views.conteo_decidir, name='conteo_decidir'),
+    # Conteo físico flotante desde el POS.
+    path('pos/conteo/abrir/', views.pos_conteo_abrir, name='pos_conteo_abrir'),
     # Ajustes de Inventario
     path('ajustes/', views.ajuste_inventario, name='ajuste_inventario'),
     # Mostrador del cliente (pantalla en tiempo real del POS, sin login)

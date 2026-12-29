@@ -44,7 +44,7 @@ import android.widget.Toast;
  */
 public class MainActivity extends Activity {
 
-    private static final String CANAL_CHAT = "bizm_chat";
+    public static final String CANAL_CHAT = "bizm_chat";
     private WebView web;
     private ValueCallback<Uri[]> archivoCallback;
     private static final int SUBIR_ARCHIVO = 1001;
@@ -65,6 +65,20 @@ public class MainActivity extends Activity {
         crearCanalNotificaciones();
         pedirPermisoNotificaciones();
         crearWebView(getIntent());
+        iniciarServicioChat();
+    }
+
+    /** Vigila el chat en segundo plano (notifica aun con la app cerrada). */
+    private void iniciarServicioChat() {
+        try {
+            Intent svc = new Intent(this, ChatPollService.class);
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(svc);
+            } else {
+                startService(svc);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override

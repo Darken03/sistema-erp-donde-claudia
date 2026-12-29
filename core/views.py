@@ -8261,6 +8261,41 @@ def conteo_autosave(request, pk):
 
 
 @require_POST
+def pos_conteo_abrir(request):
+    """Abre (o continúa) el conteo físico desde el POS.
+
+    Devuelve el conteo abierto del turno (crea uno si no existe) junto a
+    la lista de productos a contar y lo ya anotado. Conteo a ciegas:
+    NUNCA se envía el stock del sistema.
+    """
+    empleado = _empleado_de(request)
+    if empleado is None:
+        return JsonResponse(
+            {'ok': False, 'error': 'Tu usuario no tiene ficha de empleado.'},
+            status=400)
+    turno = empleado.turno_abierto
+    if turno is None:
+        return JsonResponse(
+            {'ok': False, 'error': 'No tienes turno abierto.'}, status=400)
+    conteo = turno.conteos.filter(estado='abierto').first()
+    if conteo is None:
+        conteo = ConteoCiego.objects.create(turno=turno, creado_por=request.user)
+    productos = [
+        {'id': p.pk, 'nombre': p.nombre, 'unidad': p.unidad_medida,
+         'permite_decimal': bool(p.permite_decimal),
+         'categoria': p.categoria.nombre if p.categoria else ''}
+        for p in Producto.objects.filter(activo=True, visible_pos=True)
+        .select_related('categoria').order_by('categoria__nombre', 'nombre')
+    ]
+    lineas = {str(l.producto_id): str(l.cantidad) for l in conteo.lineas.all()}
+    return JsonResponse({'ok': True, 'conteo_id': conteo.pk,
+                         'productos': productos, 'lineas': lineas})
+
+
+@login_required
+
+
+@require_POST
 def conteo_cerrar(request, pk):
     """Cierra el conteo y congela el stock del sistema por producto."""
     conteo = get_object_or_404(ConteoCiego, pk=pk)
