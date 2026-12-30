@@ -7,6 +7,7 @@
 - La página de la categoría ERP mapeada redirige a la de la tienda.
 """
 from decimal import Decimal
+import re
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -235,9 +236,11 @@ class CategoriaImagenesTest(TestCase):
         self.assertTrue(bool(cat.icono_imagen))
         # Portada de /store: pese a que el producto TAMBIÉN tiene foto,
         # la tarjeta de categoría usa la imagen SUBIDA (prioridad).
+        # La imagen se adapta con <img> + object-fit:cover (no fondo).
         html = self.client.get(reverse('core:store')).content.decode()
-        self.assertIn(f"background-image:url('{cat.imagen.url}')", html)
-        self.assertNotIn(f"background-image:url('{prod.imagen.url}')", html)
+        cards = re.findall(r'class="catx-img".{0,500}?src="([^"]+)"', html, re.S)
+        self.assertIn(cat.imagen.url, cards)
+        self.assertNotIn(prod.imagen.url, cards)
         self.assertIn(cat.icono_imagen.url, html)   # chip del icono
         # Página de la categoría: banner con la portada.
         html = self.client.get(
@@ -262,7 +265,8 @@ class CategoriaImagenesTest(TestCase):
         self.assertTrue(bool(ct.imagen))
         self.assertTrue(bool(ct.icono_imagen))
         html = self.client.get(reverse('core:store')).content.decode()
-        self.assertIn(f"background-image:url('{ct.imagen.url}')", html)
+        cards = re.findall(r'class="catx-img".{0,500}?src="([^"]+)"', html, re.S)
+        self.assertIn(ct.imagen.url, cards)
         self.assertIn(ct.icono_imagen.url, html)
         # Página de la colección: banner con la portada subida.
         html = self.client.get(

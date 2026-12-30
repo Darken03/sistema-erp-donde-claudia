@@ -122,8 +122,9 @@ function toggleStoreTheme(){
     <div class="catx-grid">
       {% for c in categorias_show %}
       <a class="catx-card" href="{{ c.url }}">
-        <div class="catx-img" {% if c.imagen %}style="background-image:url('{{ c.imagen }}')"{% endif %}>
-          {% if not c.imagen %}<span class="catx-emoji">{% if c.icono %}{{ c.icono }}{% else %}🛍️{% endif %}</span>{% endif %}
+        <div class="catx-img">
+          {% if c.imagen %}<img src="{{ c.imagen }}" alt="{{ c.nombre }}" loading="lazy" onerror="this.remove();">
+          {% else %}<span class="catx-emoji">{% if c.icono %}{{ c.icono }}{% else %}🛍️{% endif %}</span>{% endif %}
           <span class="catx-shade"></span>
           <span class="catx-chip">
             {% if c.icono_img %}<img src="{{ c.icono_img }}" alt="">{% elif c.icono %}{{ c.icono }}{% else %}🏷️{% endif %}

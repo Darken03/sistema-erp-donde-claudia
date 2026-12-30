@@ -56,7 +56,8 @@ function toggleStoreTheme(){
     {% for m in migas %}<span>/</span>{% if forloop.last %}<span>{{ m.nombre }}</span>{% else %}<a href="{% url 'core:store_categoria' m.id %}">{{ m.nombre }}</a>{% endif %}{% endfor %}
   </nav>
   {% if categoria.imagen %}
-  <div class="cat-hero" style="background-image:url('{{ categoria.imagen.url }}')">
+  <div class="cat-hero">
+    <img class="cat-hero-img" src="{{ categoria.imagen.url }}" alt="{{ categoria.nombre }}" onerror="this.remove();">
     <span class="cat-hero-shade"></span>
     <div class="cat-hero-txt">
       <h1>{{ categoria.nombre }}</h1>
