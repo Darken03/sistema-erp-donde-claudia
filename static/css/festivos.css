@@ -93,6 +93,11 @@ html[data-theme="dark"][data-festivo] .pos-shell {
 .festivo-garland span { display: inline-block; animation: festivo-swing 2.6s ease-in-out infinite; }
 .festivo-garland span:nth-child(2n) { animation-delay: .3s; }
 .festivo-garland span:nth-child(3n) { animation-delay: .6s; }
+/* Móvil minimal: el header solo lleva logo, buscador y modo oscuro.
+   Este archivo carga DESPUÉS de store.css, así que el ocultado
+   móvil de la guirnalda debe vivir aquí para ganarle al inline-flex
+   de arriba (regla de igual especificidad, último gana). */
+@media (max-width:768px){ .festivo-garland { display:none; } }
 @keyframes festivo-swing {
   0%, 100% { transform: rotate(-7deg) translateY(-1px); }
   50% { transform: rotate(7deg) translateY(2px); }

@@ -451,17 +451,18 @@ body { -webkit-tap-highlight-color:transparent; touch-action:manipulation; overs
   .icon-btn { width:40px; height:40px; min-width:40px; }
   .live { padding:6px 12px; font-size:11.5px; }
   @media (max-width:768px){
-    /* Una sola fila: logo + buscador + tema, con tamaño cómodo */
+    /* Una sola fila: SOLO logo + buscador + botón de modo oscuro.
+       El nombre, el indicador «live» y la guirnalda se quitan en móvil. */
     .ml-row { flex-wrap:nowrap; padding:14px 12px; gap:10px; }
     .ml-brand { flex:0 1 auto; gap:8px; }
-    .ml-brand .t1 { font-size:16px; }
-    .ml-brand .t2 { display:block; font-size:10.5px; }
+    .ml-brand > span { display:none; }
     .ml-brand img.logo { height:46px; }
     .ml-search { order:0; flex:1 1 auto; flex-basis:auto; min-width:0; }
     .ml-search input { height:46px; font-size:14px; padding-left:40px; }
     .ml-search::before { left:14px; font-size:19px; }
     .ml-side { margin-left:0; gap:6px; }
-    .live #liveTxt { display:none; }
+    .festivo-garland { display:none; }
+    .live { display:none; }
     .icon-btn { width:42px; height:42px; }
     section.anchor { scroll-margin-top:96px; }
     .hero { margin-top:16px; }
