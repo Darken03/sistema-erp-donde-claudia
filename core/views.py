@@ -1279,7 +1279,8 @@ def _listar_apks(tipo):
 def apps_cliente(request):
     """Página PÚBLICA: los clientes descargan la app de la tienda.
 
-    Sin login. Lista los APK subidos a media/apps/cliente/.
+    Sin login. Lista los APK subidos a media/apps/cliente/ y explica
+    cómo instalar la versión iPhone/iPad (PWA, sin SDK ni App Store).
     """
     from .visitas import registrar_visita
     registrar_visita(request, 'apps')
@@ -1291,7 +1292,67 @@ def apps_cliente(request):
     return render(request, 'core/apps_cliente.html', {
         'apks': apks,
         'url_base': request.build_absolute_uri('/').rstrip('/'),
+        'store_url': request.build_absolute_uri(_reverse('core:store')),
     })
+
+
+def manifest_store(request):
+    """manifest.json de la tienda: PWA instalable en iPhone y Android.
+
+    iOS lo usa para «Añadir a pantalla de inicio» con icono propio,
+    nombre y pantalla completa — sin SDK, sin App Store, gratis.
+    """
+    from django.urls import reverse as _reverse
+    try:
+        from .models import ConfiguracionTienda
+        nombre = ConfiguracionTienda.get_solo().nombre_tienda or 'Donde Clau'
+    except Exception:
+        nombre = 'Donde Clau'
+    data = {
+        'name': f'{nombre} — Tienda',
+        'short_name': nombre[:12],
+        'description': (f'Vitrina en vivo de {nombre}: productos y '
+                        'precios en tiempo real.'),
+        'start_url': _reverse('core:store'),
+        'scope': '/',
+        'display': 'standalone',
+        'orientation': 'portrait',
+        'background_color': '#6f53d9',
+        'theme_color': '#6f53d9',
+        'icons': [
+            {'src': '/static/img/icons/icon-192.png', 'sizes': '192x192',
+             'type': 'image/png'},
+            {'src': '/static/img/icons/icon-512.png', 'sizes': '512x512',
+             'type': 'image/png'},
+            {'src': '/static/img/icons/icon-maskable-512.png',
+             'sizes': '512x512', 'type': 'image/png',
+             'purpose': 'maskable'},
+        ],
+    }
+    return JsonResponse(data, json_dumps_params={'ensure_ascii': False},
+                        content_type='application/manifest+json')
+
+
+@never_cache
+def sw_store(request):
+    """Service Worker de la tienda, servido desde la RAÍZ (/sw.js).
+
+    Los service workers solo controlan URLs por debajo de su propia
+    ruta: desde /static/ no podrían cachear /store/. Se sirve el
+    archivo estático js/sw-store.js con Service-Worker-Allowed: /.
+    """
+    from django.conf import settings
+    ruta = os.path.join(settings.BASE_DIR, 'static', 'js', 'sw-store.js')
+    try:
+        with open(ruta, 'rb') as f:
+            contenido = f.read()
+    except OSError:
+        return HttpResponse('// Service worker no disponible.',
+                             content_type='application/javascript',
+                             status=503)
+    r = HttpResponse(contenido, content_type='application/javascript')
+    r['Service-Worker-Allowed'] = '/'
+    return r
 
 
 @login_required

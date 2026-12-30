@@ -281,7 +281,58 @@
     {% endfor %}
   </div>
 
-  <div class="sec-titulo"><span class="chispa">🪄</span>Cómo instalarla</div>
+  <div class="sec-titulo"><span class="chispa">🍎</span>¿Tienes iPhone o iPad?</div>
+  <div class="sec-sub">La misma app de la tienda, sin App Store: se instala directo desde Safari</div>
+  <div class="apps">
+    <div class="app">
+      <div class="app-ico" style="background:linear-gradient(140deg,#1f2937,#4b5563);">📱</div>
+      <div class="app-info">
+        <div class="app-nombre">App de {{ TIENDA.nombre|default:"Donde Clau" }} para iOS</div>
+        <div class="app-chips">
+          <span class="chip"><i class="bi bi-apple"></i>iPhone e iPad</span>
+          <span class="chip"><i class="bi bi-wifi-off"></i>Funciona sin conexión</span>
+          <span class="chip"><i class="bi bi-gift"></i>Gratis · sin App Store</span>
+        </div>
+        <a class="btn-descarga" href="{{ store_url }}">
+          <i class="bi bi-box-arrow-up-right"></i> Abrir la tienda e instalar
+        </a>
+      </div>
+      <div class="app-qr">
+        <div class="marco">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data={{ store_url|urlencode }}"
+               alt="Código QR de la tienda" onerror="this.style.display='none';">
+        </div>
+        <small>Escanea y abre en Safari<br>luego <b>Compartir → Añadir a inicio</b></small>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-titulo"><span class="chispa">🪄</span>Cómo instalarla en iPhone</div>
+  <div class="sec-sub">Solo la primera vez — queda como una app más en tu pantalla de inicio</div>
+  <div class="pasos">
+    <div class="paso">
+      <div class="paso-num">1</div>
+      <b>Abre la tienda en Safari</b>
+      <span>Entra a <b>{{ store_url }}</b> desde tu iPhone o iPad (con el QR de arriba también).</span>
+    </div>
+    <div class="paso">
+      <div class="paso-num">2</div>
+      <b>Toca «Compartir»</b>
+      <span>El cuadrito con la flecha hacia arriba, abajo en el centro de Safari.</span>
+    </div>
+    <div class="paso">
+      <div class="paso-num">3</div>
+      <b>«Añadir a pantalla de inicio»</b>
+      <span>Baja en la lista hasta <i>Add to Home Screen</i> y confirma con «Añadir».</span>
+    </div>
+    <div class="paso">
+      <div class="paso-num">4</div>
+      <b>¡Listo!</b>
+      <span>El icono de {{ TIENDA.nombre|default:"Donde Clau" }} queda en tu iPhone: abre en pantalla completa y hasta sin conexión.</span>
+    </div>
+  </div>
+
+  <div class="sec-titulo"><span class="chispa">🤖</span>Cómo instalarla en Android (APK)</div>
   <div class="sec-sub">Solo la primera vez; después se actualiza sola cada vez que la abras</div>
   <div class="pasos">
     <div class="paso">

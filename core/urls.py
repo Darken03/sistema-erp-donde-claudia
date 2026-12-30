@@ -158,6 +158,9 @@ urlpatterns = [
     path('store/buscar/', views.store_buscar, name='store_buscar'),
     path('store/categoria/<int:pk>/', views.store_categoria, name='store_categoria'),
     path('store/coleccion/<int:pk>/', views.store_categoria_tienda, name='store_categoria_tienda'),
+    # PWA de la tienda (instalable en iPhone/Android sin SDK ni tienda).
+    path('manifest.json', views.manifest_store, name='manifest_store'),
+    path('sw.js', views.sw_store, name='sw_store'),
     # Apps Android: página pública (clientes) y protegida (personal).
     path('apps/', views.apps_cliente, name='apps_cliente'),
     path('apps/descargar/<str:nombre>/', views.apps_cliente_descargar, name='apps_cliente_descargar'),
