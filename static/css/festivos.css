@@ -38,9 +38,8 @@ html[data-theme="dark"][data-festivo] {
   --accent-tint: color-mix(in srgb, var(--festivo-c1) 22%, transparent);
   --accent-soft: color-mix(in srgb, var(--festivo-c1) 30%, transparent);
 }
-html[data-festivo] .nav-dd-ico {
-  background: linear-gradient(135deg, var(--festivo-c1), var(--festivo-c2)) !important;
-}
+/* Iconos de categorías SIN fondo también en festivo: la regla anterior
+   (html[data-festivo] .nav-dd-ico con degradado) se retiró a pedido. */
 html[data-festivo] .ml-search input:focus {
   border-color: var(--festivo-c1) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--festivo-c1) 15%, transparent) !important;

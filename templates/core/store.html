@@ -75,10 +75,10 @@ function toggleStoreTheme(){
         </div>
       </div>
       <div class="hero-mock">
-        <div class="hero-mock-ring">
+        <div class="hero-mock-card">
           <img src="{% if TIENDA.logo_url %}{{ TIENDA.logo_url }}{% else %}{% static 'img/logo-donde-clau.png' %}{% endif %}" alt="{{ TIENDA.nombre|default:'Donde Clau' }}">
         </div>
-        <span class="hero-mock-badge">{% if tema.activo %}{{ tema.emoji }} {{ tema.nombre }}{% else %}🛍️ En vivo{% endif %}</span>
+        <span class="hero-mock-badge">{% if tema.clave == 'navidad' %}🎄 Feliz Navidad{% elif tema.activo %}{{ tema.emoji }} {{ tema.nombre }}{% else %}🛍️ En vivo{% endif %}</span>
       </div>
     </div>
   </section>
