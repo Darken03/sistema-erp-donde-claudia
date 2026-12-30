@@ -7083,10 +7083,15 @@ def store(request):
     arbol = _arbol_vitrina(items)
     if arbol is None:
         arbol = _store_arbol(_store_grupos(items), nombres)
-    # Vitrina estilo Algomio: tendencias (4 primeros disponibles) y
-    # destacadas (4 con más productos) para el hero/secciones.
+    # Vitrina estilo Algomio: carrusel «Nuevo en Donde Clau» (hasta 10,
+    # priorizando los que tienen FOTO y son nuevos) + categorías con
+    # imagen (la primera foto de sus productos).
     disponibles = [it for it in items if it.get('disponible')]
-    tendencias = (disponibles or items)[:4]
+    con_foto = [it for it in disponibles if it.get('imagen')]
+    sin_foto = [it for it in disponibles if not it.get('imagen')]
+    nuevos = [it for it in con_foto if it.get('es_nuevo')]
+    resto = [it for it in con_foto if not it.get('es_nuevo')]
+    tendencias = (nuevos + resto + sin_foto)[:10]
     tienda_mapa = _tienda_mapa_hojas()
     for it in tendencias:
         # Página de la categoría que agrupa al producto (de tienda si
@@ -7094,6 +7099,29 @@ def store(request):
         it['pagina_id'] = it.get('padre_top') or it.get('categoria_id')
         it['pagina_url'] = _url_pagina_producto(it['categoria_id'], tienda_mapa)
     destacadas = sorted(arbol, key=lambda a: a['total'], reverse=True)[:4]
+
+    # Categorías con imagen: emoji, descripción y la primera foto de un
+    # producto del subárbol (como el catálogo de Mercatón).
+    iconos = dict(Categoria.objects.values_list('pk', 'icono'))
+    descs = dict(Categoria.objects.values_list('pk', 'descripcion'))
+    fotos_por_cat = {}
+    for it in items:
+        cid = it.get('padre_top') or it.get('categoria_id')
+        if cid and it.get('imagen') and cid not in fotos_por_cat:
+            fotos_por_cat[cid] = it['imagen']
+    categorias_show = []
+    for a in arbol:
+        if a['id'] is None:
+            continue
+        categorias_show.append({
+            'id': a['id'],
+            'nombre': a['nombre'],
+            'total': a['total'],
+            'url': a.get('url', ''),
+            'icono': (a.get('icono') or iconos.get(a['id']) or '').strip(),
+            'descripcion': ((a.get('descripcion') or descs.get(a['id']) or '').strip())[:120],
+            'imagen': fotos_por_cat.get(a['id']),
+        })
     return render(request, 'core/store.html', {
         'arbol': arbol,
         'nav': _nav_categorias(),
@@ -7101,6 +7129,7 @@ def store(request):
         'disponibles': len(disponibles),
         'tendencias': tendencias,
         'destacadas': destacadas,
+        'categorias_show': categorias_show,
         'actualizado': timezone.now().strftime('%H:%M:%S'),
     })
 

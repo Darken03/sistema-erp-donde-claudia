@@ -51,83 +51,106 @@ function toggleStoreTheme(){
 </header>
 
 <main id="top">
-  <!-- HERO estilo Algomio: Descubre la tienda -->
+  <!-- ===== Portada estilo catálogo ===== -->
   <section class="hero">
-    {% if tema.activo %}<span class="hero-float" style="top:12px;right:18px;">{{ tema.emoji }}</span>{% endif %}
-    {% if tema.activo %}<span class="hero-float" style="bottom:14px;right:70px;animation-delay:.8s;">✨</span>{% endif %}
-    {% if tema.activo %}<span class="hero-float" style="top:16px;left:48%;animation-delay:1.4s;">{{ tema.emoji }}</span>{% endif %}
+    {% if tema.activo %}
+    <span class="hero-float" style="top:12px;right:18px;">{{ tema.emoji }}</span>
+    <span class="hero-float" style="bottom:14px;right:70px;animation-delay:.8s;">✨</span>
+    <span class="hero-float" style="top:16px;left:48%;animation-delay:1.4s;">{{ tema.emoji }}</span>
+    <span class="hero-float" style="bottom:40px;left:14px;animation-delay:2s;">🎁</span>
+    {% endif %}
     <div class="hero-inner">
       <div>
         {% if tema.activo %}<span class="hero-eyebrow">{{ tema.emoji }} Especial {{ tema.nombre }} · {{ TIENDA.nombre|default:"Donde Clau" }}</span>{% else %}<span class="hero-eyebrow">{{ TIENDA.nombre|default:"Donde Clau" }}</span>{% endif %}
-        <h1>Descubre lo mejor de nuestra tienda en vivo</h1>
-        <p>Explora nuestra colección de productos con disponibilidad exacta y precios en {{ TIENDA.moneda|default:"CUP" }}. Calidad y confianza, con disponibilidad en tiempo real. Solo vitrina, sin compra en línea.</p>
+        <h1>¡Bienvenido a <span class="hero-nombre">{{ TIENDA.nombre|default:"Donde Clau" }}</span>!</h1>
+        <p>Mucho más que compras: productos con existencia y precios <strong>en tiempo real</strong>, actualizados cada 20 segundos. Explora, descubre y elige tus favoritos — aquí siempre hay algo nuevo. {% if tema.activo %}{{ tema.emoji }}{% endif %}</p>
         <div class="hero-ctas">
+          <button type="button" class="btn-hero btn-hero-light" onclick="document.getElementById('tendencias').scrollIntoView({behavior:'smooth'})">Ver lo nuevo</button>
           <button type="button" class="btn-hero btn-hero-dark" onclick="document.getElementById('destacadas').scrollIntoView({behavior:'smooth'})">Explorar categorías</button>
-          {% with d=destacadas.0 %}{% if d.id %}<a class="btn-hero btn-hero-light" href="{{ d.url }}">Descubrir más</a>{% else %}<a class="btn-hero btn-hero-light" href="{% url 'core:store' %}">Descubrir más</a>{% endif %}{% endwith %}
+        </div>
+        <div class="hero-stats">
+          <span><b>{{ total }}</b> productos</span>
+          <span><b>{{ disponibles|default:total }}</b> disponibles</span>
+          <span><b>{{ categorias_show|length }}</b> categorías</span>
         </div>
       </div>
-      <div class="hero-art">{% if tema.activo %}{{ tema.emoji }}{% else %}🛍️{% endif %}</div>
+      <div class="hero-mock">
+        <div class="hero-mock-ring">
+          <img src="{% if TIENDA.logo_url %}{{ TIENDA.logo_url }}{% else %}{% static 'img/logo-donde-clau.png' %}{% endif %}" alt="{{ TIENDA.nombre|default:'Donde Clau' }}">
+        </div>
+        <span class="hero-mock-badge">{% if tema.activo %}{{ tema.emoji }} {{ tema.nombre }}{% else %}🛍️ En vivo{% endif %}</span>
+      </div>
     </div>
   </section>
 
-  <!-- Doble columna estilo Algomio -->
-  <section class="duo">
-    <div class="duo-card">
-      <h2>Compra sin complicaciones</h2>
-      <p>Conecta con lo que necesitas sin importar la distancia. Nuestra vitrina muestra stock exacto en tiempo real, para que vengas a lo seguro: lo que ves disponible es lo que hay. Cada producto se actualiza cada 20 segundos.</p>
-      <button type="button" class="btn-hero btn-hero-dark" onclick="document.getElementById('tendencias').scrollIntoView({behavior:'smooth'})">Más información</button>
-    </div>
-    <div class="duo-card">
-      <h2>En vivo con confianza</h2>
-      <p>Disponibilidad exacta y precios claros para que tu visita rinda. Ordena por precio o stock y encuentra rápido tu producto. {% if TIENDA.objeto.telefono %}Llámanos al {{ TIENDA.objeto.telefono }}.{% endif %}</p>
-      <a class="btn-hero btn-hero-dark" href="{% url 'core:store_buscar' %}">Ver disponibles</a>
-    </div>
+  <!-- ===== Beneficios ===== -->
+  <section class="bene">
+    <div class="bene-item"><i class="bi bi-broadcast"></i><div><b>Existencias en vivo</b><small>Se actualiza cada 20 s</small></div></div>
+    <div class="bene-item"><i class="bi bi-tag"></i><div><b>Precios claros</b><small>En {{ TIENDA.moneda|default:"CUP" }}, sin sorpresas</small></div></div>
+    <div class="bene-item"><i class="bi bi-geo-alt"></i><div><b>Ven a lo seguro</b><small>Lo que ves disponible es lo que hay</small></div></div>
   </section>
 
-  <!-- Tendencias del Momento -->
+  <!-- ===== Carrusel: Tendencias / Nuevo en la tienda ===== -->
   <section class="anchor" id="tendencias">
     <div class="sec-head"><h2>Tendencias del Momento</h2><span class="n">{{ tendencias|length }}</span></div>
-    <div class="sec-sub">Los productos que más buscan nuestros clientes, seleccionados por disponibilidad y orden</div>
-    <div class="trend-grid">
+    <div class="sec-sub">Nuevo en {{ TIENDA.nombre|default:"Donde Clau" }} — lo más buscado y fresquito de hoy</div>
+    <div class="nt-carrusel">
       {% for it in tendencias %}
-      <div class="trend-card" data-prod="{{ it.id }}" tabindex="0" role="button" aria-label="Ver {{ it.nombre }}">
-        <div class="img-zone">{% if it.imagen %}<img src="{{ it.imagen }}" alt="{{ it.nombre }}" loading="lazy">{% else %}<span class="noimg">{{ it.nombre|slice:":2"|upper }}</span>{% endif %}</div>
-        <div class="name clamp-2">{{ it.nombre }}</div>
-        <div class="pres">{{ it.etiqueta }}</div>
-        {% if it.es_nuevo %}<span class="nuevo-badge">NUEVO</span>{% endif %}
-        <div class="price">{{ TIENDA.simbolo|default:"$" }}{{ it.precio }}</div>
-        {% if it.pagina_url %}<a class="link-more" href="{{ it.pagina_url }}">Ver categoría →</a>{% endif %}
+      <div class="nt-card" data-prod="{{ it.id }}" tabindex="0" role="button" aria-label="Ver {{ it.nombre }}">
+        <div class="nt-img">
+          {% if it.imagen %}<img src="{{ it.imagen }}" alt="{{ it.nombre }}" loading="lazy">{% else %}<span class="noimg">{{ it.nombre|slice:":2"|upper }}</span>{% endif %}
+          {% if it.es_nuevo %}<span class="nt-badge">NUEVO</span>{% endif %}
+          {% if it.pocas %}<span class="nt-few">¡Solo {{ it.stock_fmt }}!</span>{% elif not it.disponible %}<span class="nt-out">AGOTADO</span>{% endif %}
+        </div>
+        <div class="nt-body">
+          <div class="nt-name clamp-2">{{ it.nombre }}</div>
+          <div class="nt-meta">{{ it.etiqueta }}{% if it.pocas %} · ¡Últimas!{% endif %}</div>
+          <div class="nt-foot">
+            <span class="nt-price">{{ TIENDA.simbolo|default:"$" }}{{ it.precio }}</span>
+            {% if it.pagina_url %}<a class="nt-cat" href="{{ it.pagina_url }}">Ver categoría →</a>{% endif %}
+          </div>
+        </div>
       </div>
       {% empty %}<div class="empty" style="display:block;">Sin tendencias aún.</div>{% endfor %}
     </div>
   </section>
 
-  <!-- Categorías Destacadas -->
+  <!-- ===== Categorías con imagen ===== -->
   <section class="anchor" id="destacadas">
-    <div class="sec-head"><h2>Categorías Destacadas</h2><span class="n">{{ destacadas|length }}</span></div>
-    <div class="sec-sub">Explora nuestras categorías más vistas</div>
-    <div class="feat-grid">
-      {% for c in destacadas %}
-      <div class="feat-card">
-        <h5>{% if c.id %}<a href="{{ c.url }}">{{ c.nombre }}</a>{% else %}{{ c.nombre }}{% endif %}</h5>
-        <p>{% if c.descripcion %}{{ c.descripcion }}{% elif c.hijas %}{{ c.hijas|length }} subcategorías: {% for h in c.hijas|slice:":3" %}{{ h.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}Productos esenciales y frescos para tu día a día.{% endif %}</p>
-        <span class="meta">{{ c.total }} productos</span>
-      </div>
+    <div class="sec-head"><h2>Categorías Destacadas</h2><span class="n">{{ categorias_show|length }}</span></div>
+    <div class="sec-sub">Explora por categoría y encuentra justo lo que necesitas</div>
+    <div class="catx-grid">
+      {% for c in categorias_show %}
+      <a class="catx-card" href="{{ c.url }}">
+        <div class="catx-img" {% if c.imagen %}style="background-image:url('{{ c.imagen }}')"{% endif %}>
+          {% if not c.imagen %}<span class="catx-emoji">{% if c.icono %}{{ c.icono }}{% else %}🛍️{% endif %}</span>{% endif %}
+          <span class="catx-shade"></span>
+          <span class="catx-chip">{% if c.icono %}{{ c.icono }}{% else %}🏷️{% endif %} {{ c.total }} productos</span>
+        </div>
+        <div class="catx-body">
+          <h5>{{ c.nombre }}</h5>
+          {% if c.descripcion %}<p class="clamp-2">{{ c.descripcion }}</p>
+          {% else %}<p class="clamp-2">Calidad, variedad y buenas opciones para tu día a día.</p>{% endif %}
+          <span class="catx-more">Entrar <i class="bi bi-arrow-right"></i></span>
+        </div>
+      </a>
       {% empty %}<div class="empty" style="display:block;">Sin categorías.</div>{% endfor %}
     </div>
   </section>
 
-  <!-- Explora Nuestra Tienda -->
+  <!-- ===== Banner final ===== -->
   <section class="explore" id="explora">
     <div>
       <h2>Explora Nuestra Tienda</h2>
       <p>Sumérgete en nuestros productos para inspirarte: destacados, calidad confiable y todo lo que necesitas en un solo lugar. Artículos que marcan tendencia cada visita.</p>
-      <div class="hero-ctas">{% with d=destacadas.0 %}{% if d.id %}<a class="btn-hero btn-hero-light" href="{{ d.url }}">Descubrir más</a>{% else %}<a class="btn-hero btn-hero-light" href="{% url 'core:store' %}">Descubrir más</a>{% endif %}{% endwith %}</div>
+      <div class="hero-ctas">
+        {% with d=categorias_show.0 %}{% if d.id %}<a class="btn-hero btn-hero-light" href="{{ d.url }}">Descubrir más</a>{% else %}<a class="btn-hero btn-hero-light" href="{% url 'core:store_buscar' %}">Descubrir más</a>{% endif %}{% endwith %}
+      </div>
     </div>
     <div class="explore-stats">
       <div class="stat"><b>{{ total }}</b><span>productos</span></div>
       <div class="stat"><b>{{ disponibles|default:total }}</b><span>disponibles</span></div>
-      <div class="stat"><b>{{ nav|length }}</b><span>categorías</span></div>
+      <div class="stat"><b>{{ categorias_show|length }}</b><span>categorías</span></div>
     </div>
   </section>
 </main>
@@ -139,7 +162,7 @@ function toggleStoreTheme(){
   </div>
   <div class="foot-mid">
     <div><h3>Sobre Nosotros</h3><ul><li>Tienda confiable con entregas rápidas y productos seleccionados.</li><li>Precios en {{ TIENDA.moneda|default:"CUP" }} · Solo vitrina</li></ul></div>
-    <div><h3>Categorías</h3><ul>{% for c in destacadas %}{% if c.id %}<li><a href="{{ c.url }}">{{ c.nombre }}</a></li>{% endif %}{% empty %}<li><a href="{% url 'core:store' %}">Ver todo</a></li>{% endfor %}</ul></div>
+    <div><h3>Categorías</h3><ul>{% for c in categorias_show|slice:":4" %}{% if c.id %}<li><a href="{{ c.url }}">{{ c.nombre }}</a></li>{% endif %}{% empty %}<li><a href="{% url 'core:store' %}">Ver todo</a></li>{% endfor %}</ul></div>
     <div><h3>Información Útil</h3><ul><li>Soporte rápido y claro en cada visita.</li><li>Actualizado cada 20 s · Stock exacto</li></ul></div>
     <div><h3>Contacto</h3><ul>{% if TIENDA.objeto.telefono %}<li>☎ {{ TIENDA.objeto.telefono }}</li>{% endif %}{% if TIENDA.objeto.direccion %}<li>📍 {{ TIENDA.objeto.direccion }}</li>{% endif %}{% if tema.activo %}<li>{{ tema.emoji }} {{ tema.nombre }}</li>{% endif %}</ul></div>
   </div>
