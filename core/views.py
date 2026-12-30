@@ -7155,6 +7155,11 @@ def _arbol_vitrina(todos):
     return arbol
 
 
+def _store_disponibles():
+    """Solo productos con existencia para la vitrina pública (sin agotados)."""
+    return [it for it in _store_items() if it.get('disponible')]
+
+
 def store(request):
     """Portada pública /store: hero, tendencias y categorías destacadas.
 
@@ -7169,7 +7174,7 @@ def store(request):
     if request.GET.get('solo') == '1':
         from django.urls import reverse as _reverse
         return redirect(f"{_reverse('core:store_buscar')}?solo=1")
-    items = _store_items()
+    items = _store_disponibles()
     # Árbol para destacadas: categorías de tienda si las hay; si no, el
     # árbol clásico de categorías ERP (padres visibles con sus hijas).
     nombres = _store_nombres_categoria()
@@ -7249,9 +7254,7 @@ def store_buscar(request):
         return JsonResponse({'error': 'Solo GET.'}, status=405)
     q = (request.GET.get('q') or '').strip()
     solo = request.GET.get('solo') == '1'
-    items = _store_items()
-    if solo:
-        items = [it for it in items if it.get('disponible')]
+    items = _store_disponibles()  # la tienda nunca muestra agotados
     if q:
         qn = _norm_sin_tildes(q.lower())
         items = [it for it in items
@@ -7439,7 +7442,7 @@ def store_categoria(request, pk):
         if h.id not in ids:
             ids.add(h.id)
             pendientes.extend(list(h.hijas.all()))
-    todos = _store_items()
+    todos = _store_disponibles()
     hijas = sorted(
         [h for h in cat.hijas.all() if h.visible_store],
         key=lambda h: h.nombre.lower())
@@ -7523,7 +7526,7 @@ def store_categoria_tienda(request, pk):
     if not ct.activa:
         raise Http404('Categoría no disponible en la tienda.')
     ids = _tienda_ids_subarbol(ct)
-    todos = _store_items()
+    todos = _store_disponibles()
     items = [it for it in todos if it['categoria_id'] in ids]
     grupos = [{
         'categoria': ct.nombre, 'items': items,
@@ -7577,7 +7580,8 @@ def _store_detalle(pk):
         pid = int(pk)
     except (TypeError, ValueError):
         return None
-    base = next((it for it in _store_items() if it['id'] == pid), None)
+    base = next((it for it in _store_items()
+                 if it['id'] == pid and it.get('disponible')), None)
     if base is None:
         return None
     p = Producto.objects.filter(pk=pid).select_related(

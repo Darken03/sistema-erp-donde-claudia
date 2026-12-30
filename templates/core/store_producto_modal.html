@@ -19,7 +19,6 @@
   .pmodal-pres .prow b { font-family:var(--font-mono); color:var(--accent); }
   .pmodal-foot { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:4px; }
   .pmodal-foot .price { font-size:22px; font-weight:700; font-family:var(--font-mono); color:var(--accent); }
-  .pmodal-foot .stockqty { font-size:11px; font-family:var(--font-mono); color:var(--ink-2); }
   @media (max-width:560px){
     .pmodal { grid-template-columns:1fr; width:100%; }
     .pmodal-img { border-radius:18px 18px 0 0; min-height:200px; }
@@ -38,7 +37,6 @@
       <div class="pmodal-pres" id="prodModalPres" style="display:none;"></div>
       <div class="pmodal-foot">
         <span class="price" id="prodModalPrice"></span>
-        <span class="stockqty" id="prodModalStock"></span>
         <span class="pill pill-open" id="prodModalPill"></span>
       </div>
     </div>
@@ -59,15 +57,6 @@
     return ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : (parts[0] || '?').charAt(1) || '')).toUpperCase();
   }
   function cerrar(){ backdrop.classList.remove('show'); backdrop.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; }
-  function pillCls(disp, pocas){
-    if (!disp) return 'pill pill-closed';
-    return pocas ? 'pill pill-low' : 'pill pill-open';
-  }
-  function pillTxt(disp, pocas, stockFmt){
-    if (!disp) return 'Agotado';
-    if (pocas) return '¡Solo ' + stockFmt + '!';
-    return 'Disponible';
-  }
   function abrir(id){
     $('prodModalName').textContent = 'Cargando…';
     $('prodModalSku').textContent = '';
@@ -75,7 +64,6 @@
     $('prodModalPres').style.display = 'none';
     $('prodModalPres').innerHTML = '';
     $('prodModalPrice').textContent = '';
-    $('prodModalStock').textContent = '';
     $('prodModalCat').textContent = '';
     $('prodModalImgWrap').innerHTML = '<span class="noimg" id="prodModalInitials">?</span>';
     backdrop.classList.add('show');
@@ -98,10 +86,9 @@
           $('prodModalPres').style.display = '';
         }
         $('prodModalPrice').textContent = SIMBOLO + d.precio;
-        $('prodModalStock').textContent = 'Stock: ' + d.stock_fmt;
         var pill = $('prodModalPill');
-        pill.className = 'js-pill ' + pillCls(d.disponible, d.pocas);
-        pill.textContent = pillTxt(d.disponible, d.pocas, d.stock_fmt);
+        pill.className = 'pill pill-open';
+        pill.textContent = 'Disponible';
         var wrap = $('prodModalImgWrap');
         if (d.imagen){
           wrap.innerHTML = '<img src="' + esc(d.imagen) + '" alt="' + esc(d.nombre) + '">';

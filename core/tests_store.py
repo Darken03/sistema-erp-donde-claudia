@@ -40,6 +40,34 @@ class StoreTest(TestCase):
             reverse('core:store_api')).json()['productos']]
         self.assertEqual(len(ids), 1)
 
+    def test_store_nunca_muestra_cantidades_de_stock(self):
+        """La vitrina solo muestra disponibilidad, nunca números de stock."""
+        cat = Categoria.objects.create(nombre='SinNumeros')
+        aceite = Producto.objects.create(
+            nombre='Aceite', unidad_medida='unidades',
+            precio_compra=1, precio_venta=7, stock=Decimal('2'),
+            stock_minimo=Decimal('5'), categoria=cat)  # antes «¡Solo 2!»
+        agotado = Producto.objects.create(
+            nombre='AgotadoX', unidad_medida='unidades',
+            precio_compra=1, precio_venta=8, stock=Decimal('0'), categoria=cat)
+        urls = (reverse('core:store'), reverse('core:store_buscar'),
+                reverse('core:store_categoria', args=[cat.pk]))
+        for url in urls:
+            html = self.client.get(url).content.decode()
+            for frase in ('Stock:', '¡Solo ', '¡Últimas!', 'Agotado',
+                          'AGOTADO', 'Stock ↓', 'Stock exacto', 'data-stock'):
+                self.assertNotIn(frase, html, url)
+            self.assertIn('Aceite', html)
+            self.assertIn('Disponible', html)
+            self.assertNotIn('AgotadoX', html)
+        # Modal: disponible abre sin stock; agotado ni siquiera abre.
+        self.assertEqual(
+            self.client.get(reverse('core:store_producto_api', args=[aceite.pk])).status_code,
+            200)
+        self.assertEqual(
+            self.client.get(reverse('core:store_producto_api', args=[agotado.pk])).status_code,
+            404)
+
     def test_store_api_no_expone_costos(self):
         Producto.objects.create(nombre='Frijol', unidad_medida='unidades',
             precio_compra=99, precio_venta=20, stock=Decimal('5'))

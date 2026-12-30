@@ -100,11 +100,10 @@ function toggleStoreTheme(){
         <div class="nt-img">
           {% if it.imagen %}<img src="{{ it.imagen }}" alt="{{ it.nombre }}" loading="lazy">{% else %}<span class="noimg">{{ it.nombre|slice:":2"|upper }}</span>{% endif %}
           {% if it.es_nuevo %}<span class="nt-badge">NUEVO</span>{% endif %}
-          {% if it.pocas %}<span class="nt-few">¡Solo {{ it.stock_fmt }}!</span>{% elif not it.disponible %}<span class="nt-out">AGOTADO</span>{% endif %}
         </div>
         <div class="nt-body">
           <div class="nt-name clamp-2">{{ it.nombre }}</div>
-          <div class="nt-meta">{{ it.etiqueta }}{% if it.pocas %} · ¡Últimas!{% endif %}</div>
+          <div class="nt-meta">{{ it.etiqueta }}</div>
           <div class="nt-foot">
             <span class="nt-price">{{ TIENDA.simbolo|default:"$" }}{{ it.precio }}</span>
             {% if it.pagina_url %}<a class="nt-cat" href="{{ it.pagina_url }}">Ver categoría →</a>{% endif %}
@@ -167,7 +166,7 @@ function toggleStoreTheme(){
   <div class="foot-mid">
     <div><h3>Sobre Nosotros</h3><ul><li>Tienda confiable con entregas rápidas y productos seleccionados.</li><li>Precios en {{ TIENDA.moneda|default:"CUP" }} · Solo vitrina</li></ul></div>
     <div><h3>Categorías</h3><ul>{% for c in categorias_show|slice:":4" %}{% if c.id %}<li><a href="{{ c.url }}">{{ c.nombre }}</a></li>{% endif %}{% empty %}<li><a href="{% url 'core:store' %}">Ver todo</a></li>{% endfor %}</ul></div>
-    <div><h3>Información Útil</h3><ul><li>Soporte rápido y claro en cada visita.</li><li>Actualizado cada 20 s · Stock exacto</li></ul></div>
+    <div><h3>Información Útil</h3><ul><li>Soporte rápido y claro en cada visita.</li><li>Actualizado cada 20 s · Precios en vivo</li></ul></div>
     <div><h3>Contacto</h3><ul>
       <li>📍 Calle 311 entre 166 y 168, La Gomera Lugardita, Boyeros</li>
       <li>👩‍💼 Administradora: <a href="tel:+5352508851">+53 5250 8851</a></li>
