@@ -190,3 +190,119 @@ class CategoriaTiendaTest(TestCase):
         self.assertContains(r, 'NietaAdmin')
         self.assertContains(r, 'No 🚫')
         self.assertContains(r, 'sus productos no salen en la tienda')
+
+
+class CategoriaImagenesTest(TestCase):
+    """Imagen de portada e icono de imagen en categorías (ERP y tienda).
+
+    - Se suben desde los formularios del admin (multipart).
+    - En /store la portada subida TIENE prioridad sobre la foto de
+      un producto, y el icono de imagen sustituye al emoji en el menú.
+    - Las casillas «quitar» las eliminan.
+    """
+
+    def setUp(self):
+        _admin('cati_admin')
+        self.client.login(username='cati_admin', password='x12345')
+
+    @staticmethod
+    def _png(nombre='cat.png', color=(120, 80, 220)):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        buf = io.BytesIO()
+        Image.new('RGB', (24, 24), color).save(buf, format='PNG')
+        buf.seek(0)
+        return SimpleUploadedFile(nombre, buf.read(), content_type='image/png')
+
+    def test_categoria_erp_con_imagen_en_store(self):
+        cat = Categoria.objects.create(nombre='Carnes Foto')
+        prod = Producto.objects.create(
+            nombre='Chuleta Foto', unidad_medida='lb',
+            precio_compra=2, precio_venta=9, stock=Decimal('3'),
+            categoria=cat,
+            imagen=self._png('chuleta.png', (200, 120, 90)))
+        # Subir portada + icono de imagen editando la categoría.
+        r = self.client.post(reverse('core:categoria_editar', args=[cat.pk]), {
+            'nombre': 'Carnes Foto', 'descripcion': 'Fresca todo el día',
+            'icono': '', 'visible_store': 'on',
+            'imagen': self._png('carnes.png'),
+            'icono_imagen': self._png('carnes_ico.png', (30, 160, 90)),
+        })
+        self.assertEqual(r.status_code, 302)
+        cat.refresh_from_db()
+        self.assertTrue(bool(cat.imagen))
+        self.assertTrue(bool(cat.icono_imagen))
+        # Portada de /store: pese a que el producto TAMBIÉN tiene foto,
+        # la tarjeta de categoría usa la imagen SUBIDA (prioridad).
+        html = self.client.get(reverse('core:store')).content.decode()
+        self.assertIn(f"background-image:url('{cat.imagen.url}')", html)
+        self.assertNotIn(f"background-image:url('{prod.imagen.url}')", html)
+        self.assertIn(cat.icono_imagen.url, html)   # chip del icono
+        # Página de la categoría: banner con la portada.
+        html = self.client.get(
+            reverse('core:store_categoria', args=[cat.pk])).content.decode()
+        self.assertIn('cat-hero', html)
+        self.assertIn(cat.imagen.url, html)
+
+    def test_categoria_tienda_portada_y_icono(self):
+        erp = Categoria.objects.create(nombre='Fritos')
+        Producto.objects.create(
+            nombre='Papitas', unidad_medida='unidades',
+            precio_compra=1, precio_venta=5, stock=Decimal('3'),
+            categoria=erp)
+        r = self.client.post(reverse('core:categoria_tienda_crear'), {
+            'nombre': 'Frituras', 'icono': '🍟', 'descripcion': 'Crujientes',
+            'orden': '1', 'activa': 'on', 'categorias': [str(erp.pk)],
+            'imagen': self._png('frituras.png'),
+            'icono_imagen': self._png('frituras_ico.png', (200, 60, 60)),
+        })
+        self.assertEqual(r.status_code, 302)
+        ct = CategoriaTienda.objects.get(nombre='Frituras')
+        self.assertTrue(bool(ct.imagen))
+        self.assertTrue(bool(ct.icono_imagen))
+        html = self.client.get(reverse('core:store')).content.decode()
+        self.assertIn(f"background-image:url('{ct.imagen.url}')", html)
+        self.assertIn(ct.icono_imagen.url, html)
+        # Página de la colección: banner con la portada subida.
+        html = self.client.get(
+            reverse('core:store_categoria_tienda', args=[ct.pk])).content.decode()
+        self.assertIn('cat-hero', html)
+        self.assertIn(ct.imagen.url, html)
+
+    def test_quitar_imagen_de_categoria_tienda(self):
+        erp = Categoria.objects.create(nombre='LacteosX')
+        ct = CategoriaTienda.objects.create(nombre='LacteosX', activa=True)
+        ct.categorias.set([erp])
+        base = {
+            'nombre': 'LacteosX', 'icono': '', 'descripcion': '',
+            'orden': '0', 'activa': 'on', 'categorias': [str(erp.pk)],
+        }
+        # Subir y luego quitar con la casilla.
+        self.client.post(reverse('core:categoria_tienda_editar', args=[ct.pk]),
+                         dict(base, imagen=self._png('leche.png')))
+        ct.refresh_from_db()
+        self.assertTrue(bool(ct.imagen))
+        self.client.post(reverse('core:categoria_tienda_editar', args=[ct.pk]),
+                         dict(base, quitar_imagen='on'))
+        ct.refresh_from_db()
+        self.assertFalse(bool(ct.imagen))
+        # La portada de /store ya no referencia la imagen subida.
+        html = self.client.get(reverse('core:store')).content.decode()
+        self.assertNotIn('leche', html)
+
+    def test_quitar_icono_de_categoria_erp(self):
+        cat = Categoria.objects.create(nombre='Dulces')
+        self.client.post(reverse('core:categoria_editar', args=[cat.pk]), {
+            'nombre': 'Dulces', 'descripcion': '', 'icono': '',
+            'visible_store': 'on',
+            'icono_imagen': self._png('dulces_ico.png', (90, 30, 160)),
+        })
+        cat.refresh_from_db()
+        self.assertTrue(bool(cat.icono_imagen))
+        self.client.post(reverse('core:categoria_editar', args=[cat.pk]), {
+            'nombre': 'Dulces', 'descripcion': '', 'icono': '',
+            'visible_store': 'on', 'quitar_icono_imagen': 'on',
+        })
+        cat.refresh_from_db()
+        self.assertFalse(bool(cat.icono_imagen))

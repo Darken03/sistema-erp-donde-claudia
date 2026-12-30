@@ -10,6 +10,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction, IntegrityError
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -1110,7 +1111,7 @@ def categoria_lista(request):
 def categoria_crear(request):
     padre_init = request.GET.get('padre')
     if request.method == 'POST':
-        form = CategoriaForm(request.POST)
+        form = CategoriaForm(request.POST, request.FILES)
         if form.is_valid():
             form.save()
             return redirect('core:categoria_lista')
@@ -1129,13 +1130,24 @@ def categoria_crear(request):
 def categoria_editar(request, pk):
     categoria = get_object_or_404(Categoria, pk=pk)
     if request.method == 'POST':
-        form = CategoriaForm(request.POST, instance=categoria)
+        form = CategoriaForm(request.POST, request.FILES, instance=categoria)
         if form.is_valid():
-            form.save()
+            cat = form.save(commit=False)
+            # Casillas para quitar la imagen/icono subidos. Con esta
+            # versión de Django, cleaned_data devuelve el archivo
+            # INICIAL cuando no se sube nada, así que detectamos subida
+            # nueva con UploadedFile (no con bool()).
+            if (request.POST.get('quitar_imagen')
+                    and not isinstance(form.cleaned_data.get('imagen'), UploadedFile)):
+                cat.imagen = None
+            if (request.POST.get('quitar_icono_imagen')
+                    and not isinstance(form.cleaned_data.get('icono_imagen'), UploadedFile)):
+                cat.icono_imagen = None
+            cat.save()
             return redirect('core:categoria_lista')
     else:
         form = CategoriaForm(instance=categoria)
-    return render(request, 'core/categoria_form.html', {'form': form, 'titulo': 'Editar Categoria'})
+    return render(request, 'core/categoria_form.html', {'form': form, 'titulo': 'Editar Categoria', 'categoria': categoria})
 
 
 @requiere_admin
@@ -1153,7 +1165,7 @@ def categoria_eliminar(request, pk):
 @requiere_admin
 def categoria_tienda_crear(request):
     if request.method == 'POST':
-        form = CategoriaTiendaForm(request.POST)
+        form = CategoriaTiendaForm(request.POST, request.FILES)
         if form.is_valid():
             ct = form.save()
             messages.success(
@@ -1170,9 +1182,17 @@ def categoria_tienda_crear(request):
 def categoria_tienda_editar(request, pk):
     ct = get_object_or_404(CategoriaTienda, pk=pk)
     if request.method == 'POST':
-        form = CategoriaTiendaForm(request.POST, instance=ct)
+        form = CategoriaTiendaForm(request.POST, request.FILES, instance=ct)
         if form.is_valid():
-            form.save()
+            ct = form.save(commit=False)
+            # Quitar imagen/icono (ver nota de UploadedFile arriba).
+            if (request.POST.get('quitar_imagen')
+                    and not isinstance(form.cleaned_data.get('imagen'), UploadedFile)):
+                ct.imagen = None
+            if (request.POST.get('quitar_icono_imagen')
+                    and not isinstance(form.cleaned_data.get('icono_imagen'), UploadedFile)):
+                ct.icono_imagen = None
+            ct.save()
             messages.success(request, f'Categoría de tienda «{ct.nombre}» actualizada.')
             return redirect('core:categoria_lista')
     else:
@@ -7052,11 +7072,21 @@ def _arbol_vitrina(todos):
     for ct in cts:
         ids = _tienda_ids_subarbol(ct)
         total = sum(1 for it in todos if it['categoria_id'] in ids)
+        try:
+            imagen = ct.imagen.url if ct.imagen else None
+        except Exception:
+            imagen = None
+        try:
+            icono_img = ct.icono_imagen.url if ct.icono_imagen else None
+        except Exception:
+            icono_img = None
         arbol.append({
             'key': 't%d' % ct.pk, 'id': ct.pk, 'nombre': ct.nombre,
             'total': total, 'hijas': [],
             'icono': (ct.icono or '').strip(),
+            'icono_img': icono_img,
             'descripcion': ct.descripcion or '',
+            'imagen': imagen,
             'url': _url_categoria_tienda(ct),
         })
     return arbol
@@ -7100,10 +7130,23 @@ def store(request):
         it['pagina_url'] = _url_pagina_producto(it['categoria_id'], tienda_mapa)
     destacadas = sorted(arbol, key=lambda a: a['total'], reverse=True)[:4]
 
-    # Categorías con imagen: emoji, descripción y la primera foto de un
-    # producto del subárbol (como el catálogo de Mercatón).
+    # Categorías con imagen: emoji, descripción, la imagen SUBIDA por el
+    # admin si existe (prioridad) y si no la primera foto de un producto
+    # del subárbol (como el catálogo de Mercatón).
     iconos = dict(Categoria.objects.values_list('pk', 'icono'))
     descs = dict(Categoria.objects.values_list('pk', 'descripcion'))
+    imagenes = {}
+    iconos_imgs = {}
+    for c in Categoria.objects.exclude(imagen=None):
+        try:
+            imagenes[c.pk] = c.imagen.url
+        except Exception:
+            pass
+    for c in Categoria.objects.exclude(icono_imagen=None):
+        try:
+            iconos_imgs[c.pk] = c.icono_imagen.url
+        except Exception:
+            pass
     fotos_por_cat = {}
     for it in items:
         cid = it.get('padre_top') or it.get('categoria_id')
@@ -7119,8 +7162,9 @@ def store(request):
             'total': a['total'],
             'url': a.get('url', ''),
             'icono': (a.get('icono') or iconos.get(a['id']) or '').strip(),
+            'icono_img': a.get('icono_img') or iconos_imgs.get(a['id']),
             'descripcion': ((a.get('descripcion') or descs.get(a['id']) or '').strip())[:120],
-            'imagen': fotos_por_cat.get(a['id']),
+            'imagen': a.get('imagen') or imagenes.get(a['id']) or fotos_por_cat.get(a['id']),
         })
     return render(request, 'core/store.html', {
         'arbol': arbol,
@@ -7230,6 +7274,7 @@ def _nav_categorias():
         return [{
             'id': ct.pk, 'nombre': ct.nombre,
             'icono': (ct.icono or '').strip(),
+            'icono_img': _url_segura(ct.icono_imagen),
             'hijas': [], 'url': _url_categoria_tienda(ct),
         } for ct in cts]
     cats = list(Categoria.objects.select_related('padre').order_by('nombre'))
@@ -7253,6 +7298,7 @@ def _nav_categorias():
         return {
             'id': c.id, 'nombre': c.nombre,
             'icono': (c.icono or '').strip(),
+            'icono_img': _url_segura(c.icono_imagen),
             'hijas': [_nodo(h) for h in hijos_map.get(c.id, [])
                       if h.id in visibles],
             'url': _url_categoria_erp(c.id),
@@ -7264,6 +7310,12 @@ def _nav_categorias():
 
 def _store_arbol(grupos, nombres):
     """Árbol padre→hijas con ids para navegar a páginas por categoría."""
+    iconos_imgs = {}
+    for c in Categoria.objects.exclude(icono_imagen=None):
+        try:
+            iconos_imgs[c.pk] = c.icono_imagen.url
+        except Exception:
+            pass
     arbol = []
     por_top = {}
     for g in grupos:
@@ -7275,6 +7327,7 @@ def _store_arbol(grupos, nombres):
         if clave not in por_top:
             por_top[clave] = {'key': clave, 'id': tid, 'nombre': nombre,
                               'total': 0, 'hijas': [],
+                              'icono_img': iconos_imgs.get(tid),
                               'url': _url_categoria_erp(tid) if tid else ''}
             arbol.append(por_top[clave])
         por_top[clave]['total'] += len(g['items'])
@@ -9086,6 +9139,14 @@ def transferencias_lista(request):
 # ============================================================
 # CHAT INTERNO — administrador ↔ cajeras (con notificaciones)
 # ============================================================
+def _url_segura(campo):
+    """URL de un ImageField si existe (None si está vacío o roto)."""
+    try:
+        return campo.url if campo else None
+    except Exception:
+        return None
+
+
 def _chat_es_admin(user):
     try:
         return bool(user.perfil.es_admin)

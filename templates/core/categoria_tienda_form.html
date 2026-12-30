@@ -9,7 +9,7 @@
 
 <div class="card border-0 shadow-sm">
     <div class="card-body p-4">
-        <form method="post" autocomplete="off">
+        <form method="post" enctype="multipart/form-data" autocomplete="off">
             {% csrf_token %}
             <div class="row g-3">
                 <div class="col-md-6">
@@ -33,6 +33,36 @@
                     <label class="form-label">Descripción (tarjeta de la tienda)</label>
                     {{ form.descripcion }}
                     {% if form.descripcion.errors %}<div class="text-danger small">{{ form.descripcion.errors }}</div>{% endif %}
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-bold">{{ form.imagen.label }}</label>
+                    {{ form.imagen }}
+                    <div class="form-text mb-1">{{ form.imagen.help_text }}</div>
+                    {% if form.imagen.errors %}<div class="text-danger small">{{ form.imagen.errors.0 }}</div>{% endif %}
+                    {% if categoria_tienda.imagen %}
+                    <div class="d-flex align-items-center gap-2 mt-1">
+                        <img src="{{ categoria_tienda.imagen.url }}" alt="Portada actual" style="width:84px;height:48px;border-radius:8px;object-fit:cover;border:1px solid var(--line);">
+                        <label class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" name="quitar_imagen">
+                            <span class="form-check-label small text-muted">Quitar portada actual</span>
+                        </label>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-bold">{{ form.icono_imagen.label }}</label>
+                    {{ form.icono_imagen }}
+                    <div class="form-text mb-1">{{ form.icono_imagen.help_text }}</div>
+                    {% if form.icono_imagen.errors %}<div class="text-danger small">{{ form.icono_imagen.errors.0 }}</div>{% endif %}
+                    {% if categoria_tienda.icono_imagen %}
+                    <div class="d-flex align-items-center gap-2 mt-1">
+                        <img src="{{ categoria_tienda.icono_imagen.url }}" alt="Icono actual" style="width:34px;height:34px;border-radius:7px;object-fit:cover;border:1px solid var(--line);">
+                        <label class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" name="quitar_icono_imagen">
+                            <span class="form-check-label small text-muted">Quitar icono actual</span>
+                        </label>
+                    </div>
+                    {% endif %}
                 </div>
                 <div class="col-12">
                     <div class="form-check">

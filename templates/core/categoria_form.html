@@ -12,7 +12,7 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-8 col-xl-7">
-        <form method="post" autocomplete="off" id="categoriaForm">
+        <form method="post" enctype="multipart/form-data" autocomplete="off" id="categoriaForm">
             {% csrf_token %}
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body p-4">
@@ -43,6 +43,42 @@
                         <div class="form-text">Emoji (🎃, 🍎) o clase Bootstrap Icons (bi-basket). Vacío = inicial del nombre. Se muestra en el POS y menús.</div>
                         {% if form.icono.errors %}
                             <div class="text-danger small mt-1">{{ form.icono.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.icono_imagen.id_for_label }}">Icono de imagen (opcional)</label>
+                        {{ form.icono_imagen }}
+                        <div class="form-text">Icono pequeño cuadrado. Recomendado: 256×256 px (1:1). Si no se sube, se usa el emoji de arriba.</div>
+                        {% if form.icono_imagen.errors %}
+                            <div class="text-danger small mt-1">{{ form.icono_imagen.errors.0 }}</div>
+                        {% endif %}
+                        {% if categoria.icono_imagen %}
+                        <div class="d-flex align-items-center gap-2 mt-2">
+                            <img src="{{ categoria.icono_imagen.url }}" alt="Icono actual" style="width:34px;height:34px;border-radius:7px;object-fit:cover;border:1px solid var(--line);">
+                            <label class="form-check mb-0">
+                                <input type="checkbox" class="form-check-input" name="quitar_icono_imagen">
+                                <span class="form-check-label small text-muted">Quitar icono actual</span>
+                            </label>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-1">
+                        <label class="form-label" for="{{ form.imagen.id_for_label }}">Imagen de portada (tienda)</label>
+                        {{ form.imagen }}
+                        <div class="form-text">Portada grande de la categoría en /store. Recomendado: 1280×720 px (16:9), JPG/PNG/WebP. Si no se sube, se usa la foto de un producto.</div>
+                        {% if form.imagen.errors %}
+                            <div class="text-danger small mt-1">{{ form.imagen.errors.0 }}</div>
+                        {% endif %}
+                        {% if categoria.imagen %}
+                        <div class="d-flex align-items-center gap-2 mt-2">
+                            <img src="{{ categoria.imagen.url }}" alt="Portada actual" style="width:84px;height:48px;border-radius:8px;object-fit:cover;border:1px solid var(--line);">
+                            <label class="form-check mb-0">
+                                <input type="checkbox" class="form-check-input" name="quitar_imagen">
+                                <span class="form-check-label small text-muted">Quitar portada actual</span>
+                            </label>
+                        </div>
                         {% endif %}
                     </div>
 

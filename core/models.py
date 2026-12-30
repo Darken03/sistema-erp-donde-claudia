@@ -198,6 +198,13 @@ class Categoria(models.Model):
     descripcion = models.TextField(blank=True, null=True)
     # Icono: emoji (🎃) o clase Bootstrap Icons (bi-basket). Vacío = inicial.
     icono = models.CharField(max_length=30, blank=True, default='')
+    # Imagen e icono OPCIONALES para la vitrina /store:
+    # - imagen: portada grande de la tarjeta de categoría.
+    # - icono_imagen: icono pequeño (si no se usa emoji).
+    imagen = models.ImageField(
+        upload_to='categorias', blank=True, null=True)
+    icono_imagen = models.ImageField(
+        upload_to='categorias/iconos', blank=True, null=True)
     # Jerarquía para la tienda: una categoría padre agrupa varias hijas.
     padre = models.ForeignKey(
         'self',
@@ -250,6 +257,11 @@ class CategoriaTienda(models.Model):
     nombre = models.CharField(max_length=100)
     icono = models.CharField(max_length=30, blank=True, default='')
     descripcion = models.CharField(max_length=255, blank=True, default='')
+    # Imagen de portada e icono opcionales para sus tarjetas en /store.
+    imagen = models.ImageField(
+        upload_to='categorias_tienda', blank=True, null=True)
+    icono_imagen = models.ImageField(
+        upload_to='categorias_tienda/iconos', blank=True, null=True)
     categorias = models.ManyToManyField(
         Categoria, related_name='categorias_tienda', blank=True,
         verbose_name='Categorías del ERP incluidas')

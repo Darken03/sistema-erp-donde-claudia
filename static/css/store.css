@@ -348,6 +348,27 @@
 .catx-chip {
   position:absolute; bottom:10px; left:10px; background:rgba(255,255,255,.94); color:#4b3aa8;
   font-size:11px; font-weight:800; padding:5px 12px; border-radius:99px; box-shadow:0 6px 18px rgba(0,0,0,.25);
+  display:inline-flex; align-items:center; gap:6px;
+}
+.catx-chip img { width:16px; height:16px; border-radius:4px; object-fit:cover; }
+/* Banner de categoría con imagen de portada (/store/categoria) */
+.cat-hero {
+  position:relative; border-radius:24px; overflow:hidden; margin:10px 0 4px;
+  min-height:170px; display:flex; align-items:flex-end;
+  background:linear-gradient(140deg,var(--accent),var(--accent2,#8a6cf0));
+  background-size:cover; background-position:center; box-shadow:var(--shadow-md);
+}
+.cat-hero-shade { position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.04) 32%, rgba(0,0,0,.66)); }
+.cat-hero-txt { position:relative; padding:24px 26px; color:#fff; max-width:100%; }
+.cat-hero-txt h1 {
+  font-family:var(--font-display); font-weight:800; font-size:clamp(22px,4vw,34px);
+  letter-spacing:-.02em; text-shadow:0 2px 14px rgba(0,0,0,.45); line-height:1.15;
+}
+.cat-hero-txt p { font-size:13px; line-height:1.55; opacity:.95; max-width:70ch; margin-top:5px; text-shadow:0 1px 8px rgba(0,0,0,.55); }
+.cat-hero-n {
+  position:absolute; top:14px; right:14px; background:rgba(255,255,255,.94); color:#4b3aa8;
+  font-size:12px; font-weight:800; padding:6px 12px; border-radius:99px;
+  box-shadow:0 6px 18px rgba(0,0,0,.25);
 }
 .catx-body { padding:14px 16px 16px; display:flex; flex-direction:column; gap:6px; flex:1; }
 .catx-body h5 { font-family:var(--font-display); font-size:15.5px; font-weight:800; }

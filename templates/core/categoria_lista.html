@@ -74,7 +74,7 @@
                 <tbody>
                     {% for ct in categorias_tienda %}
                     <tr>
-                        <td class="fw-bold">{% if ct.icono|slice:":3" == "bi-" %}<i class="bi {{ ct.icono }}"></i>{% elif ct.icono %}{{ ct.icono }}{% else %}🏷️{% endif %} {{ ct.nombre }}</td>
+                        <td class="fw-bold">{% if ct.imagen %}<img src="{{ ct.imagen.url }}" alt="Portada" title="Tiene imagen de portada para /store" style="width:32px;height:22px;border-radius:5px;object-fit:cover;vertical-align:middle;margin-right:5px;border:1px solid var(--line);">{% endif %}{% if ct.icono_imagen %}<img src="{{ ct.icono_imagen.url }}" alt="Icono" title="Icono de imagen" style="width:22px;height:22px;border-radius:5px;object-fit:cover;vertical-align:middle;margin-right:4px;border:1px solid var(--line);">{% endif %}{% if ct.icono|slice:":3" == "bi-" %}<i class="bi {{ ct.icono }}"></i>{% elif ct.icono %}{{ ct.icono }}{% else %}🏷️{% endif %} {{ ct.nombre }}</td>
                         <td>
                             {% for c in ct.categorias.all %}<span class="badge {% if c.visible_store %}bg-secondary{% else %}bg-danger{% endif %}" title="{% if c.visible_store %}Visible en /store{% else %}🚫 OCULTA en /store: sus productos no saldrán en la tienda{% endif %}">{{ c.nombre }}{% if not c.visible_store %} 🚫{% endif %}</span> {% empty %}<span class="text-muted">— sin asignar —</span>{% endfor %}
                         </td>

@@ -236,21 +236,28 @@ class ConfigRegionalForm(forms.ModelForm):
 class CategoriaForm(forms.ModelForm):
     class Meta:
         model = Categoria
-        fields = ['nombre', 'descripcion', 'padre', 'visible_store', 'icono']
+        fields = ['nombre', 'descripcion', 'padre', 'visible_store', 'icono',
+                  'imagen', 'icono_imagen']
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la categoria'}),
             'descripcion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'padre': forms.Select(attrs={'class': 'form-select'}),
             'visible_store': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'icono': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '🎃 o bi-basket', 'maxlength': '30'}),
+            'imagen': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
+            'icono_imagen': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
         }
         labels = {
             'padre': 'Categoría padre (opcional)',
             'visible_store': 'Mostrar en la tienda (/store)',
             'icono': 'Icono (emoji o clase Bootstrap)',
+            'imagen': 'Imagen de portada (tienda)',
+            'icono_imagen': 'Icono de imagen (opcional)',
         }
         help_texts = {
             'icono': 'Emoji (🎃, 🍎) o clase Bootstrap Icons (bi-basket, bi-cup). Vacío = inicial del nombre.',
+            'imagen': 'Portada grande de la categoría en /store. Recomendado: 1280×720 px (16:9), JPG/PNG/WebP. Si no se sube, se usa la foto de un producto.',
+            'icono_imagen': 'Icono pequeño cuadrado. Recomendado: 256×256 px (1:1). Si no se sube, se usa el emoji de arriba.',
         }
 
     def __init__(self, *args, **kwargs):
@@ -277,11 +284,14 @@ class CategoriaTiendaForm(forms.ModelForm):
 
     class Meta:
         model = CategoriaTienda
-        fields = ['nombre', 'icono', 'descripcion', 'categorias', 'orden', 'activa']
+        fields = ['nombre', 'icono', 'descripcion', 'imagen', 'icono_imagen',
+                  'categorias', 'orden', 'activa']
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Botellas'}),
             'icono': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '🍾 o bi-cup', 'maxlength': '30'}),
             'descripcion': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Texto que se muestra en la tarjeta de la tienda'}),
+            'imagen': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
+            'icono_imagen': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
             'categorias': forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}),
             'orden': forms.NumberInput(attrs={'class': 'form-control', 'min': '0'}),
             'activa': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
@@ -290,9 +300,13 @@ class CategoriaTiendaForm(forms.ModelForm):
             'categorias': 'Categorías del ERP que agrupa',
             'orden': 'Orden (menor sale primero)',
             'activa': 'Activa en la tienda',
+            'imagen': 'Imagen de portada (tienda)',
+            'icono_imagen': 'Icono de imagen (opcional)',
         }
         help_texts = {
             'icono': 'Emoji (🍾, 🧃) o clase Bootstrap Icons. Vacío = inicial del nombre.',
+            'imagen': 'Portada grande en /store. Recomendado: 1280×720 px (16:9), JPG/PNG/WebP. Si no se sube, se usa la foto de un producto.',
+            'icono_imagen': 'Icono pequeño cuadrado. Recomendado: 256×256 px (1:1). Si no se sube, se usa el emoji de arriba.',
             'categorias': 'Los productos de estas categorías (y sus hijas) salen juntos '
                           'bajo este nombre en /store. La categoría ERP debe estar '
                           '«Mostrar en la tienda» para que sus productos aparezcan.',

@@ -1,2 +1,5 @@
-{# Icono de categoría: solo el icono sin fondo si hay icono, degradado con inicial si no. #}
-{% if icono|slice:":3" == "bi-" %}<span class="{{ cls|default:'nav-dd-ico' }} no-bg"><i class="bi {{ icono }}"></i></span>{% elif icono %}<span class="{{ cls|default:'nav-dd-ico' }} no-bg">{{ icono }}</span>{% else %}<span class="{{ cls|default:'nav-dd-ico' }}">{{ nombre|slice:":1"|upper }}</span>{% endif %}
+{# Icono de categoría: imagen subida > icono emoji/bi > inicial. #}
+{% if img %}<span class="{{ cls|default:'nav-dd-ico' }} no-bg" style="padding:2px;"><img src="{{ img }}" alt="" style="width:100%;height:100%;border-radius:7px;object-fit:cover;"></span>
+{% elif icono|slice:":3" == "bi-" %}<span class="{{ cls|default:'nav-dd-ico' }} no-bg"><i class="bi {{ icono }}"></i></span>
+{% elif icono %}<span class="{{ cls|default:'nav-dd-ico' }} no-bg">{{ icono }}</span>
+{% else %}<span class="{{ cls|default:'nav-dd-ico' }}">{{ nombre|slice:":1"|upper }}</span>{% endif %}
