@@ -355,7 +355,7 @@
 /* Banner de categoría con imagen de portada (/store/categoria) */
 .cat-hero {
   position:relative; border-radius:24px; overflow:hidden; margin:10px 0 4px;
-  min-height:190px; display:flex; align-items:flex-end;
+  min-height:240px; display:flex; align-items:flex-end;
   background:linear-gradient(140deg,var(--accent),var(--accent2,#8a6cf0));
   box-shadow:var(--shadow-md);
 }
@@ -382,7 +382,7 @@
   .hero-mock-ring { width:150px; height:150px; }
   .nt-card { flex-basis:170px; }
   .catx-grid { grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); }
-  .cat-hero { min-height:150px; border-radius:18px; }
+  .cat-hero { min-height:185px; border-radius:18px; }
 }
 html[data-theme="dark"] .catx-emoji { opacity:.75; }
 html[data-theme="dark"] .nt-img { background:var(--soft); }
