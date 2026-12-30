@@ -11,6 +11,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.core.files.uploadedfile import UploadedFile
+
+from .imgwebp import url_webp
 from django.db import transaction, IntegrityError
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -7073,11 +7075,11 @@ def _arbol_vitrina(todos):
         ids = _tienda_ids_subarbol(ct)
         total = sum(1 for it in todos if it['categoria_id'] in ids)
         try:
-            imagen = ct.imagen.url if ct.imagen else None
+            imagen = url_webp(ct.imagen.url) if ct.imagen else None
         except Exception:
             imagen = None
         try:
-            icono_img = ct.icono_imagen.url if ct.icono_imagen else None
+            icono_img = url_webp(ct.icono_imagen.url) if ct.icono_imagen else None
         except Exception:
             icono_img = None
         arbol.append({
@@ -7139,12 +7141,12 @@ def store(request):
     iconos_imgs = {}
     for c in Categoria.objects.exclude(imagen=None):
         try:
-            imagenes[c.pk] = c.imagen.url
+            imagenes[c.pk] = url_webp(c.imagen.url)
         except Exception:
             pass
     for c in Categoria.objects.exclude(icono_imagen=None):
         try:
-            iconos_imgs[c.pk] = c.icono_imagen.url
+            iconos_imgs[c.pk] = url_webp(c.icono_imagen.url)
         except Exception:
             pass
     fotos_por_cat = {}
@@ -7274,7 +7276,7 @@ def _nav_categorias():
         return [{
             'id': ct.pk, 'nombre': ct.nombre,
             'icono': (ct.icono or '').strip(),
-            'icono_img': _url_segura(ct.icono_imagen),
+            'icono_img': url_webp(_url_segura(ct.icono_imagen)),
             'hijas': [], 'url': _url_categoria_tienda(ct),
         } for ct in cts]
     cats = list(Categoria.objects.select_related('padre').order_by('nombre'))
@@ -7298,7 +7300,7 @@ def _nav_categorias():
         return {
             'id': c.id, 'nombre': c.nombre,
             'icono': (c.icono or '').strip(),
-            'icono_img': _url_segura(c.icono_imagen),
+            'icono_img': url_webp(_url_segura(c.icono_imagen)),
             'hijas': [_nodo(h) for h in hijos_map.get(c.id, [])
                       if h.id in visibles],
             'url': _url_categoria_erp(c.id),
@@ -7313,7 +7315,7 @@ def _store_arbol(grupos, nombres):
     iconos_imgs = {}
     for c in Categoria.objects.exclude(icono_imagen=None):
         try:
-            iconos_imgs[c.pk] = c.icono_imagen.url
+            iconos_imgs[c.pk] = url_webp(c.icono_imagen.url)
         except Exception:
             pass
     arbol = []

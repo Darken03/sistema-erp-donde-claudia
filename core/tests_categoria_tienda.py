@@ -14,6 +14,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import (Categoria, CategoriaTienda, PerfilUsuario, Producto)
+from .imgwebp import url_webp
 
 
 def _admin(username='catd_admin'):
@@ -236,17 +237,18 @@ class CategoriaImagenesTest(TestCase):
         self.assertTrue(bool(cat.icono_imagen))
         # Portada de /store: pese a que el producto TAMBIÉN tiene foto,
         # la tarjeta de categoría usa la imagen SUBIDA (prioridad).
-        # La imagen se adapta con <img> + object-fit:cover (no fondo).
+        # La imagen se adapta con <img> + object-fit:cover (no fondo)
+        # y al cliente le llega convertida en .webp.
         html = self.client.get(reverse('core:store')).content.decode()
         cards = re.findall(r'class="catx-img".{0,500}?src="([^"]+)"', html, re.S)
-        self.assertIn(cat.imagen.url, cards)
-        self.assertNotIn(prod.imagen.url, cards)
-        self.assertIn(cat.icono_imagen.url, html)   # chip del icono
-        # Página de la categoría: banner con la portada.
+        self.assertIn(url_webp(cat.imagen.url), cards)
+        self.assertNotIn(url_webp(prod.imagen.url), cards)
+        self.assertIn(url_webp(cat.icono_imagen.url), html)   # chip del icono
+        # Página de la categoría: banner con la portada (en .webp).
         html = self.client.get(
             reverse('core:store_categoria', args=[cat.pk])).content.decode()
         self.assertIn('cat-hero', html)
-        self.assertIn(cat.imagen.url, html)
+        self.assertIn(url_webp(cat.imagen.url), html)
 
     def test_categoria_tienda_portada_y_icono(self):
         erp = Categoria.objects.create(nombre='Fritos')
@@ -266,13 +268,13 @@ class CategoriaImagenesTest(TestCase):
         self.assertTrue(bool(ct.icono_imagen))
         html = self.client.get(reverse('core:store')).content.decode()
         cards = re.findall(r'class="catx-img".{0,500}?src="([^"]+)"', html, re.S)
-        self.assertIn(ct.imagen.url, cards)
-        self.assertIn(ct.icono_imagen.url, html)
+        self.assertIn(url_webp(ct.imagen.url), cards)
+        self.assertIn(url_webp(ct.icono_imagen.url), html)
         # Página de la colección: banner con la portada subida.
         html = self.client.get(
             reverse('core:store_categoria_tienda', args=[ct.pk])).content.decode()
         self.assertIn('cat-hero', html)
-        self.assertIn(ct.imagen.url, html)
+        self.assertIn(url_webp(ct.imagen.url), html)
 
     def test_quitar_imagen_de_categoria_tienda(self):
         erp = Categoria.objects.create(nombre='LacteosX')
@@ -310,3 +312,60 @@ class CategoriaImagenesTest(TestCase):
         })
         cat.refresh_from_db()
         self.assertFalse(bool(cat.icono_imagen))
+
+
+class ImagenesWebpTest(TestCase):
+    """La tienda sirve TODAS las imágenes al cliente en .webp.
+
+    - PNG/JPG: se convierte (caché en webp_cache) y esa es la URL que
+      llega al HTML de la tienda.
+    - Ya .webp / externa / sin archivo: se sirve tal cual.
+    - Producto.imagen_url (usado por vitrina y APIs) también convierte.
+    """
+
+    @staticmethod
+    def _png(nombre, color=(90, 120, 200)):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        buf = io.BytesIO()
+        Image.new('RGB', (20, 20), color).save(buf, format='PNG')
+        buf.seek(0)
+        return SimpleUploadedFile(nombre, buf.read(), content_type='image/png')
+
+    def test_url_webp_no_toca_lo_que_ya_esta_bien(self):
+        self.assertIsNone(url_webp(None))
+        self.assertEqual(url_webp('/media/a.webp'), '/media/a.webp')
+        # Externa (QR, CDN): fuera de MEDIA, tal cual.
+        self.assertEqual(url_webp('https://api.qrserver.com/x.png'),
+                         'https://api.qrserver.com/x.png')
+        # Archivo inexistente: cae a la original sin romperse.
+        self.assertEqual(url_webp('/media/noexiste.png'), '/media/noexiste.png')
+
+    def test_png_se_convierte_cachea_y_se_sirve(self):
+        import os
+        from django.conf import settings as dj_settings
+        from PIL import Image as PILImage
+        cat = Categoria.objects.create(nombre='WebpCat')
+        cat.imagen.save('webpcat.png', self._png('webpcat.png'), save=True)
+        url = url_webp(cat.imagen.url)
+        self.assertTrue(url.endswith('.webp'))
+        self.assertIn('/media/webp_cache/', url)
+        ruta = os.path.join(
+            dj_settings.MEDIA_ROOT,
+            url[len(dj_settings.MEDIA_URL):].replace('/', os.sep))
+        self.assertTrue(os.path.isfile(ruta))
+        with PILImage.open(ruta) as im:
+            self.assertEqual(im.format, 'WEBP')
+        # El banner de la página de categoría sirve esa URL .webp.
+        html = self.client.get(
+            reverse('core:store_categoria', args=[cat.pk])).content.decode()
+        self.assertIn(url, html)
+
+    def test_producto_jpg_se_sirve_webp(self):
+        prod = Producto.objects.create(
+            nombre='Prod Webp', unidad_medida='unidades',
+            precio_compra=1, precio_venta=5, stock=Decimal('2'),
+            imagen=self._png('prodwebp.png'))
+        self.assertIn('/media/webp_cache/', prod.imagen_url)
+        self.assertTrue(prod.imagen_url.endswith('.webp'))

@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static img_webp %}<!DOCTYPE html>
 <html lang="es" data-theme="light" data-festivo="{{ tema.clave }}">
 <head>
 <meta charset="UTF-8">
@@ -57,7 +57,7 @@ function toggleStoreTheme(){
   </nav>
   {% if categoria.imagen %}
   <div class="cat-hero">
-    <img class="cat-hero-img" src="{{ categoria.imagen.url }}" alt="{{ categoria.nombre }}" onerror="this.remove();">
+    <img class="cat-hero-img" src="{{ categoria.imagen.url|webp }}" alt="{{ categoria.nombre }}" onerror="this.remove();">
     <span class="cat-hero-shade"></span>
     <div class="cat-hero-txt">
       <h1>{{ categoria.nombre }}</h1>

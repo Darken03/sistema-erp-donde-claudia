@@ -7,6 +7,8 @@ from django.utils import timezone
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
+from .imgwebp import url_webp
+
 
 def nombre_usuario(user):
     """Nombre legible de un usuario (el que se guarda como foto histórica).
@@ -351,7 +353,8 @@ class Producto(models.Model):
     def imagen_url(self):
         try:
             if self.imagen and self.imagen.storage.exists(self.imagen.name):
-                return self.imagen.url
+                # Al cliente siempre en .webp (convierte/cachea si hace falta).
+                return url_webp(self.imagen.url)
         except Exception:
             pass
         return None
@@ -1572,7 +1575,8 @@ class ConfiguracionTienda(models.Model):
     def logo_url(self):
         try:
             if self.logo and self.logo.storage.exists(self.logo.name):
-                return self.logo.url
+                # .webp también en el logo (se muestra en toda la tienda).
+                return url_webp(self.logo.url)
         except Exception:
             pass
         return None
