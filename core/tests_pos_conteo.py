@@ -83,3 +83,21 @@ class PosConteoFlotanteTest(TestCase):
         r = self.client.post(reverse('core:pos_conteo_abrir'))
         self.assertEqual(r.status_code, 400)
         self.assertIn('turno', r.json()['error'])
+
+    def test_terminar_y_comparar_es_post_con_csrf(self):
+        """El cierre desde el POS debe enviar POST (la vista es
+        @require_POST): antes era un <a href> y daba HTTP 405."""
+        html = self.client.get(reverse('core:pos')).content.decode()
+        self.assertIn('<form method="post" id="conteoCerrarForm">', html)
+        self.assertIn('name="csrfmiddlewaretoken"', html)
+        self.assertIn("formCerrar.action = '/conteos/' + conteoDatos.id + '/cerrar/'", html)
+        self.assertNotIn("btn.href = '/conteos/'", html)
+        # Cierre real por POST: redirige a la comparación y congela el conteo.
+        cid = self.client.post(reverse('core:pos_conteo_abrir')).json()['conteo_id']
+        r = self.client.post(reverse('core:conteo_cerrar', args=[cid]))
+        self.assertRedirects(r, reverse('core:conteo_comparar', args=[cid]),
+                             fetch_redirect_response=False)
+        self.assertEqual(ConteoCiego.objects.get(pk=cid).estado, 'cerrado')
+        # GET sigue sin estar permitido (405), pero el POS ya no lo hace.
+        self.assertEqual(
+            self.client.get(reverse('core:conteo_cerrar', args=[cid])).status_code, 405)

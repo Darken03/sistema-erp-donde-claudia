@@ -690,7 +690,10 @@ html[data-theme="dark"] .deu-cart-head { background:var(--soft); }
   </div>
   <div class="modal-footer py-2">
     <small class="text-muted me-auto">Se guarda solo: cierra y continúa después donde lo dejaste.</small>
-    <a href="#" id="conteoCerrarBtn" class="btn btn-success btn-sm"><i class="bi bi-check2-circle me-1"></i>Terminar y comparar</a>
+    <form method="post" id="conteoCerrarForm">
+      {% csrf_token %}
+      <button type="submit" id="conteoCerrarBtn" class="btn btn-success btn-sm"><i class="bi bi-check2-circle me-1"></i>Terminar y comparar</button>
+    </form>
   </div>
 </div></div></div>
 
@@ -2472,8 +2475,32 @@ function conteoPintar(){
   for (var k in conteoDatos.lineas){ if (conteoDatos.lineas[k] !== '' && conteoDatos.lineas[k] != null) contadas++; }
   setTxt('conteoContadas', contadas + ' anotadas');
   setTxt('conteoNum', '#' + conteoDatos.id);
-  var btn = document.getElementById('conteoCerrarBtn');
-  if (btn) btn.href = '/conteos/' + conteoDatos.id + '/cerrar/';
+  var formCerrar = document.getElementById('conteoCerrarForm');
+  if (formCerrar){
+    formCerrar.action = '/conteos/' + conteoDatos.id + '/cerrar/';
+    formCerrar.addEventListener('submit', function(e){
+      e.preventDefault();
+      if (!confirm('¿Terminar el conteo y comparar con el sistema?')) return;
+      // El autoguardado tiene 600 ms de retardo: vaciamos TODO antes
+      // de cerrar para que no se pierda la última cantidad anotada.
+      clearTimeout(conteoDatos.timer);
+      var pids = Object.keys(conteoDatos.lineas || {});
+      var tareas = [];
+      for (var i = 0; i < pids.length; i += 150){
+        var lote = {};
+        pids.slice(i, i + 150).forEach(function(pid){
+          lote[pid] = conteoDatos.lineas[pid] == null ? '' : String(conteoDatos.lineas[pid]);
+        });
+        tareas.push(fetch('/conteos/' + conteoDatos.id + '/autosave/', {
+          method:'POST',
+          headers:{'Content-Type':'application/json','X-CSRFToken':CSRF_TOKEN},
+          body:JSON.stringify({lineas: lote})
+        }).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); }));
+      }
+      Promise.all(tareas).then(function(){ formCerrar.submit(); })
+      .catch(function(){ toast('No se pudieron guardar las últimas cantidades. Revisa tu conexión e inténtalo otra vez.', 'danger'); });
+    });
+  }
   box.querySelectorAll('.conteo-input').forEach(function(inp){
     inp.addEventListener('input', function(){
       var pid = inp.getAttribute('data-pid');
