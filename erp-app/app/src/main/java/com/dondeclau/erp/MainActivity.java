@@ -161,9 +161,6 @@ public class MainActivity extends Activity {
      * Puente del POS de emergencia (assets/offline/index.html).
      * Hace las peticiones HTTP en NATIVO para evitar CORS de file://
      * y para reenviar la cookie de sesión + X-CSRFToken del servidor.
-     * Si el PRINCIPAL cae, el respaldo (dondeclau.pythonanywhere.com)
-     * se usa SOLO para LEER catálogo/precios: jamás se envían ventas
-     * al secundario (evita divergencia de BD y ventas duplicadas).
      * Los métodos @JavascriptInterface se ejecutan en hilo de fondo:
      * NUNCA tocar la WebView aquí, salvo en irAlServidor() vía handler.
      */
@@ -171,32 +168,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String ping() {
             String r = httpServidor("GET", "pos/ping/", null);
-            if (r.contains("\"ok\"") && r.contains("true")) return "OK";
-            // Principal caído: verificar que el respaldo esté al día.
-            String b = httpRespaldo("GET", "health/", null);
-            if (b.contains("\"ok\"") && b.contains("true")) return "BACKUP";
-            return "";
+            return (r.contains("\"ok\"") && r.contains("true")) ? "OK" : "";
         }
 
         @JavascriptInterface
         public String getJson(String path) {
             if (path == null || !path.startsWith("/")) return errorJson("Ruta inválida");
-            String r = httpServidor("GET", path.substring(1), null);
-            if (!r.contains("\"__error\"")) return r;
-            // Fallback SOLO de lectura: catálogo desde el servidor de respaldo.
-            if (path.equals("/pos/catalogo/")) {
-                String b = httpRespaldo("GET", "catalogo/", null);
-                if (!b.contains("\"__error\"")) return b;
-            }
-            return r;
+            return httpServidor("GET", path.substring(1), null);
         }
 
         @JavascriptInterface
         public String postJson(String path, String json) {
             if (path == null || !path.startsWith("/")) return errorJson("Ruta inválida");
-            // NUNCA reenviar ventas al respaldo: quedan en la cola local
-            // hasta que vuelva el servidor principal y se sincronizan con
-            // offline_id idempotente.
             return httpServidor("POST", path.substring(1), json);
         }
 
@@ -252,17 +235,9 @@ public class MainActivity extends Activity {
 
     /** Petición HTTP al ERP con cookies de sesión y CSRF (sin librerías). */
     private String httpServidor(String metodo, String ruta, String json) {
-        return httpAUrl(getString(R.string.erp_url), metodo, ruta, json);
-    }
-
-    /** Petición HTTP al servidor de respaldo (solo lectura, sin cookies). */
-    private String httpRespaldo(String metodo, String ruta, String json) {
-        return httpAUrl(getString(R.string.backup_url), metodo, ruta, json);
-    }
-
-    private String httpAUrl(String base, String metodo, String ruta, String json) {
         HttpURLConnection conn = null;
         try {
+            String base = getString(R.string.erp_url);
             URL url = new URL(base + ruta);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod(metodo);

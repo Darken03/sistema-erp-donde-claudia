@@ -154,13 +154,8 @@ class ErpOfflineApkTest(TestCase):
         self.assertIn('PosOfflineBridge', java)
         self.assertIn('file:///android_asset/offline/index.html', java)
         self.assertIn('postJson', java)
-        self.assertIn('R.string.backup_url', java)       # fallback solo lectura
-        strings = open(
-            os.path.join(base, 'res', 'values', 'strings.xml'), encoding='utf-8').read()
-        self.assertIn('https://dondeclau.pythonanywhere.com/', strings)
         app_js = open(
             os.path.join(base, 'assets', 'offline', 'app.js'), encoding='utf-8').read()
         self.assertIn('PosOfflineBridge', app_js)
         self.assertIn('/pos/offline/sync/', app_js)
-        self.assertIn("pong === 'BACKUP'", app_js)
 

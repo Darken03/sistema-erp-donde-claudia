@@ -630,9 +630,6 @@
       } else if (state.syncState.error) {
         cls = 'emerg-chip emerg-chip-error';
         txt = '⚠️ ' + state.syncState.error;
-      } else if (state.bridgeOk === 'backup') {
-        cls = 'emerg-chip emerg-chip-soft';
-        txt = '⚠️ Principal caído · respaldo en solo lectura · ventas en cola';
       } else if (state.syncState.mensaje) {
         cls = 'emerg-chip emerg-chip-ok';
         txt = '✓ ' + state.syncState.mensaje;
@@ -1860,13 +1857,6 @@
         renderChips();
         renderCatalog();
         renderCart();
-        // El catálogo del respaldo trae también los deudores (el
-        // secundario no sirve /pos/deudores/).
-        if (esArray(jcat.deudores)) {
-          lsSet(K_DEUDORES, { deudores: jcat.deudores, actualizado_en: ahoraISO() });
-          state.deudores = normalizarDeudores(jcat.deudores);
-          renderFiadoList();
-        }
       }
     } catch (e) { /* la caché local sigue disponible */ }
 
@@ -1931,20 +1921,6 @@
 
     var pong = '';
     try { pong = String(bridge.ping() || ''); } catch (e) { pong = ''; }
-    if (pong === 'BACKUP') {
-      // Principal caído, respaldo disponible: actualizar catálogo en
-      // solo lectura. Las ventas NO se envían al respaldo; siguen en
-      // la cola hasta que vuelva el principal.
-      state.syncState.syncing = false;
-      state.syncState.error = null;
-      state.syncState.mensaje = null;
-      state.bridgeOk = 'backup';
-      actualizarBanner();
-      renderColaSiAbierto();
-      refrescarDesdeServidor(bridge);
-      if (manual) toast('Principal caído: catálogo del respaldo. Las ventas se guardan en cola hasta que vuelva.', 'warn', 4500);
-      return;
-    }
     if (pong !== 'OK') {
       state.syncState.syncing = false;
       state.bridgeOk = false;
@@ -2348,16 +2324,6 @@
     actualizarBanner();
     window.setTimeout(cicloAutoSync, 1200);
     window.setInterval(cicloAutoSync, SYNC_INTERVAL_MS);
-    // Incluso sin ventas en cola, refrescar catálogo cada 60 s desde
-    // el principal o (si cayó) desde el respaldo de solo lectura.
-    window.setInterval(function () {
-      var pong = bridgePing();
-      if (pong === 'OK' || pong === 'BACKUP') {
-        state.bridgeOk = (pong === 'BACKUP') ? 'backup' : true;
-        refrescarDesdeServidor(getBridge());
-        actualizarBanner();
-      }
-    }, 60000);
   }
 
   if (document.readyState === 'loading') {
