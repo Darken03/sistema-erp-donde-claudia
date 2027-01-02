@@ -30,6 +30,12 @@ class GananciasFiltrosTest(TestCase):
             categoria=self.cat)
         self.hoy = timezone.localdate()
         self.antiguo = date.fromordinal(self.hoy.toordinal() - 45)
+        # En enero, `antiguo` cae en el AÑO ANTERIOR: el filtro «año»
+        # lo excluye con razón. Para el test de «año: ambas» usamos
+        # un día distinto de hoy pero dentro del año en curso.
+        self.en_ano = date.fromordinal(self.hoy.toordinal() - 1)
+        if self.en_ano.year != self.hoy.year:
+            self.en_ano = date(self.hoy.year, 1, 1)
         self.reciente = date.fromordinal(self.hoy.toordinal() - 10)
 
     def _vender(self, dia, total=D('100')):
@@ -66,7 +72,7 @@ class GananciasFiltrosTest(TestCase):
 
     def test_filtros_hoy_mes_ano(self):
         self._vender(self.hoy, D('111'))
-        self._vender(self.antiguo, D('222'))
+        self._vender(self.en_ano, D('222'))
         # Hoy: solo la de hoy.
         r = self.client.get(reverse('core:ganancias_lista'), {'periodo': 'hoy'})
         self.assertContains(r, '111.00')
@@ -74,7 +80,7 @@ class GananciasFiltrosTest(TestCase):
         # Mes: incluye hoy (y no la de 45 días atrás salvo mismo mes, raro).
         r = self.client.get(reverse('core:ganancias_lista'), {'periodo': 'mes'})
         self.assertContains(r, '111.00')
-        # Año: ambas.
+        # Año: ambas (ambas ventas dentro del año actual).
         r = self.client.get(reverse('core:ganancias_lista'), {'periodo': 'ano'})
         self.assertContains(r, '111.00')
         self.assertContains(r, '222.00')
