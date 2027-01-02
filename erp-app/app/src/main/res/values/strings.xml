@@ -4,4 +4,9 @@
     <!-- Raíz del ERP: redirige al login si no hay sesión, y de ahí a
          todas las interfaces (POS, administración, reportes). -->
     <string name="erp_url">https://dondeclau.algomio.com/</string>
+
+    <!-- Servidor de respaldo (PythonAnywhere): SOLO lectura de catálogo
+         cuando el principal no responde; las ventas quedan en la cola
+         offline del APK hasta que el principal vuelva. -->
+    <string name="backup_url">https://dondeclau.pythonanywhere.com/</string>
 </resources>
