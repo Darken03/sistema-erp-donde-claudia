@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#6f53d9">
+<title>POS Emergencia · Donde Claudia</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="printArea" aria-hidden="true"></div>
+
+<!-- ===== Banner de emergencia (siempre visible) ===== -->
+<header id="bannerEmergencia" class="emerg-banner">
+  <div class="emerg-banner-main">
+    <div class="emerg-title">⚠️ MODO EMERGENCIA · Sin conexión al servidor</div>
+    <div class="emerg-meta">
+      <span id="bannerPendientes" class="emerg-chip">0 ventas pendientes</span>
+      <span id="bannerUltimaSync" class="emerg-chip">Última sincronización: nunca</span>
+      <span id="bannerBridge" class="emerg-chip emerg-chip-soft">Comprobando…</span>
+    </div>
+  </div>
+  <div class="emerg-banner-actions">
+    <button type="button" id="btnCola" class="btn btn-banner">📋 Cola (<span id="bannerColaCount">0</span>)</button>
+    <button type="button" id="btnSyncBanner" class="btn btn-banner btn-banner-primary">🔄 Sincronizar ahora</button>
+  </div>
+</header>
+
+<!-- ===== Pantalla de apertura de turno local ===== -->
+<section id="turnoGate" class="gate hidden">
+  <div class="gate-card">
+    <div class="gate-brand">
+      <div class="brand-logo brand-logo-lg">DC</div>
+      <div>
+        <div class="brand-name">Donde Claudia</div>
+        <div class="brand-sub">POS de emergencia offline</div>
+      </div>
+    </div>
+    <h1>Abrir turno local</h1>
+    <p class="gate-text">No hay conexión con el servidor. Para empezar a vender en modo emergencia abre un turno local. Las ventas quedan guardadas en este dispositivo y se sincronizan cuando vuelva la conexión.</p>
+    <form id="formTurno" autocomplete="off">
+      <label class="field-label" for="inputCajera">Cajera / Cajero</label>
+      <input id="inputCajera" class="input input-lg" type="text" maxlength="80" placeholder="Nombre de la cajera o cajero" autocomplete="off">
+      <div class="gate-number">Número de turno local: <strong id="turnoNumeroPreview">—</strong></div>
+      <button type="submit" id="btnAbrirTurno" class="btn btn-primary btn-xl btn-block">Abrir turno local</button>
+    </form>
+    <p id="gateAvisoBridge" class="gate-note"></p>
+  </div>
+</section>
+
+<!-- ===== Aplicación principal ===== -->
+<div id="appMain" class="app hidden">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-logo">DC</div>
+      <div>
+        <div class="brand-name">Donde Claudia</div>
+        <div class="brand-sub">POS de emergencia offline</div>
+      </div>
+    </div>
+    <div class="turno-info">
+      <div class="turno-info-main">
+        <span class="turno-label">Turno local</span>
+        <strong id="turnoInfoNumero">—</strong>
+        <span id="turnoInfoCajera" class="turno-cajera"></span>
+      </div>
+      <div class="turno-info-sub" id="turnoInfoAbierto"></div>
+      <button type="button" id="btnCerrarTurno" class="btn btn-outline btn-sm">Cerrar turno local</button>
+    </div>
+  </div>
+
+  <main class="pos-layout">
+
+    <!-- Catálogo -->
+    <section class="catalog-panel" aria-label="Catálogo de productos">
+      <div class="search-row">
+        <input id="inputBuscar" type="search" class="input input-lg" placeholder="🔍 Buscar por nombre, código o código de barras" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button type="button" id="btnLimpiarBusqueda" class="btn btn-ghost" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">✕</button>
+      </div>
+      <div id="chipsCategorias" class="chips" role="tablist" aria-label="Filtrar por categoría"></div>
+      <div class="catalog-note">📦 El stock mostrado es solo <strong>referencia</strong> del último catálogo. El stock real se descuenta en el servidor al sincronizar.</div>
+      <div id="catalogoGrid" class="catalog-grid"></div>
+      <div id="catalogoVacio" class="empty hidden">No se encontraron productos con ese filtro.</div>
+    </section>
+
+    <!-- Carrito -->
+    <aside class="cart-panel" aria-label="Carrito de venta">
+      <div class="cart-head">
+        <h2>🛒 Carrito <span id="cartCount" class="pill">0</span></h2>
+        <button type="button" id="btnVaciarCarrito" class="btn btn-ghost btn-sm">Vaciar</button>
+      </div>
+      <div id="cartItems" class="cart-items"></div>
+      <div class="cart-foot">
+        <div class="cart-total-row">
+          <span>Total</span>
+          <strong id="cartTotal">$0</strong>
+        </div>
+        <button type="button" id="btnCobrar" class="btn btn-primary btn-xl btn-block" disabled>Cobrar</button>
+      </div>
+    </aside>
+
+  </main>
+</div>
+
+<!-- ===== Modal de cobro ===== -->
+<div id="modalCobro" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cobroTitulo">
+  <div class="modal-card modal-card-wide">
+    <div class="modal-head">
+      <h2 id="cobroTitulo">Cobrar venta</h2>
+      <button type="button" class="modal-close" data-close="modalCobro" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="cobro-total-bar">
+        <span>Total a cobrar</span>
+        <strong id="cobroTotal">$0</strong>
+      </div>
+      <div class="tabs">
+        <button type="button" id="tabEfectivo" class="tab active" data-tab="efectivo">💵 Efectivo / Transferencia</button>
+        <button type="button" id="tabFiado" class="tab" data-tab="fiado">📒 Fiado</button>
+      </div>
+
+      <!-- Cobro en efectivo / transferencia / mixto -->
+      <div id="panelEfectivo" class="tab-panel">
+        <div class="pago-grid">
+          <div class="pago-fields">
+            <div class="pago-field active" id="fieldEfectivo">
+              <label for="inputEfectivo">Efectivo recibido</label>
+              <div class="money-input"><span>$</span><input id="inputEfectivo" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" value="0" autocomplete="off"></div>
+            </div>
+            <div class="pago-field" id="fieldTransferencia">
+              <label for="inputTransferencia">Transferencia</label>
+              <div class="money-input"><span>$</span><input id="inputTransferencia" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" value="0" autocomplete="off"></div>
+            </div>
+            <div class="pago-quick">
+              <button type="button" id="btnExacto" class="btn btn-outline btn-lg">Exacto</button>
+              <button type="button" id="btnLimpiarPago" class="btn btn-outline btn-lg">Limpiar</button>
+            </div>
+            <div class="pago-resumen">
+              <div><span>Pagado</span><strong id="cobroPagado">$0</strong></div>
+              <div><span>Cambio</span><strong id="cobroCambio" class="ok">$0</strong></div>
+              <div><span>Falta</span><strong id="cobroFalta" class="bad">$0</strong></div>
+            </div>
+            <div id="cobroPagoAviso" class="pago-aviso">Escribe el monto recibido o usa el teclado.</div>
+          </div>
+          <div class="numpad" id="numpad" aria-label="Teclado numérico">
+            <button type="button" class="num-key" data-key="7">7</button>
+            <button type="button" class="num-key" data-key="8">8</button>
+            <button type="button" class="num-key" data-key="9">9</button>
+            <button type="button" class="num-key" data-key="4">4</button>
+            <button type="button" class="num-key" data-key="5">5</button>
+            <button type="button" class="num-key" data-key="6">6</button>
+            <button type="button" class="num-key" data-key="1">1</button>
+            <button type="button" class="num-key" data-key="2">2</button>
+            <button type="button" class="num-key" data-key="3">3</button>
+            <button type="button" class="num-key" data-key="00">00</button>
+            <button type="button" class="num-key" data-key="0">0</button>
+            <button type="button" class="num-key" data-key="back" aria-label="Borrar">⌫</button>
+            <button type="button" class="num-key num-key-clear" data-key="clear">C · Limpiar campo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Venta fiada -->
+      <div id="panelFiado" class="tab-panel hidden">
+        <p class="fiado-help">Selecciona un deudor de la lista o registra uno nuevo. La deuda se creará en el servidor al sincronizar la venta.</p>
+        <div class="fiado-modo">
+          <button type="button" id="btnFiadoExistente" class="btn btn-outline active">Deudor existente</button>
+          <button type="button" id="btnFiadoNuevo" class="btn btn-outline">Nuevo deudor</button>
+        </div>
+        <div id="fiadoExistenteBox">
+          <input id="inputBuscarDeudor" class="input input-lg" type="search" placeholder="🔍 Buscar deudor por nombre, alias o CI" autocomplete="off">
+          <div id="listaDeudores" class="deudor-list"></div>
+        </div>
+        <div id="fiadoNuevoBox" class="hidden">
+          <div class="form-grid">
+            <label class="field-label">Nombre *
+              <input id="nuevoDeudorNombre" class="input input-lg" type="text" maxlength="100" autocomplete="off" placeholder="Nombre">
+            </label>
+            <label class="field-label">Alias *
+              <input id="nuevoDeudorAlias" class="input input-lg" type="text" maxlength="100" autocomplete="off" placeholder="Alias">
+            </label>
+            <label class="field-label">Apellido
+              <input id="nuevoDeudorApellido" class="input input-lg" type="text" maxlength="100" autocomplete="off" placeholder="Apellido (opcional)">
+            </label>
+            <label class="field-label">CI
+              <input id="nuevoDeudorCi" class="input input-lg" type="text" maxlength="20" autocomplete="off" placeholder="CI (opcional)">
+            </label>
+          </div>
+          <p class="fiado-help">El deudor se creará en el servidor al sincronizar esta venta.</p>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-outline btn-lg" data-close="modalCobro">Cancelar</button>
+      <button type="button" id="btnConfirmarCobro" class="btn btn-primary btn-lg" disabled>Confirmar venta</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Modal de ticket ===== -->
+<div id="modalTicket" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ticketTitulo">
+  <div class="modal-card ticket-card">
+    <div class="modal-head">
+      <h2 id="ticketTitulo">Comprobante de venta</h2>
+      <button type="button" class="modal-close" data-close="modalTicket" aria-label="Cerrar">✕</button>
+    </div>
+    <div id="ticketContenido" class="ticket-body"></div>
+    <div class="modal-foot">
+      <button type="button" id="btnImprimirTicket" class="btn btn-outline btn-lg">🖨️ Imprimir</button>
+      <button type="button" id="btnCerrarTicket" class="btn btn-primary btn-lg" data-close="modalTicket">Listo</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Modal de cola de ventas pendientes ===== -->
+<div id="modalCola" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="colaTitulo">
+  <div class="modal-card modal-card-wide">
+    <div class="modal-head">
+      <h2 id="colaTitulo">📋 Ventas pendientes de sincronizar</h2>
+      <button type="button" class="modal-close" data-close="modalCola" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="colaAviso" class="cola-aviso"></div>
+      <div id="colaLista" class="cola-list"></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" id="btnIrServidor" class="btn btn-outline btn-lg">Ir al servidor</button>
+      <button type="button" id="btnSyncCola" class="btn btn-primary btn-lg">🔄 Sincronizar ahora</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+
+<script src="catalogo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

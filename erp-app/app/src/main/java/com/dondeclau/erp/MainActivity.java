@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -27,6 +28,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /**
  * BizMaster ERP — todo el sistema en una app, con notificaciones del chat.
@@ -45,16 +54,20 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
 
     public static final String CANAL_CHAT = "bizm_chat";
+    private static final String OFFLINE_URL = "file:///android_asset/offline/index.html";
     private WebView web;
     private ValueCallback<Uri[]> archivoCallback;
     private static final int SUBIR_ARCHIVO = 1001;
     private static final int PERMISO_NOTIF = 2001;
     private long atrasPresionado = 0;
-    private final Handler handler = new Handler();
+    private boolean modoEmergencia = false;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable reintentar = new Runnable() {
         @Override
         public void run() {
-            if (web != null) web.reload();
+            // En modo emergencia el propio POS offline vigila el servidor
+            // cada 20 s y sincroniza: no recargamos la página local.
+            if (web != null && !modoEmergencia) web.reload();
         }
     };
 
@@ -144,6 +157,130 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Puente del POS de emergencia (assets/offline/index.html).
+     * Hace las peticiones HTTP en NATIVO para evitar CORS de file://
+     * y para reenviar la cookie de sesión + X-CSRFToken del servidor.
+     * Los métodos @JavascriptInterface se ejecutan en hilo de fondo:
+     * NUNCA tocar la WebView aquí, salvo en irAlServidor() vía handler.
+     */
+    private class PosOfflineBridge {
+        @JavascriptInterface
+        public String ping() {
+            String r = httpServidor("GET", "pos/ping/", null);
+            return (r.contains("\"ok\"") && r.contains("true")) ? "OK" : "";
+        }
+
+        @JavascriptInterface
+        public String getJson(String path) {
+            if (path == null || !path.startsWith("/")) return errorJson("Ruta inválida");
+            return httpServidor("GET", path.substring(1), null);
+        }
+
+        @JavascriptInterface
+        public String postJson(String path, String json) {
+            if (path == null || !path.startsWith("/")) return errorJson("Ruta inválida");
+            return httpServidor("POST", path.substring(1), json);
+        }
+
+        @JavascriptInterface
+        public String getInfo() {
+            String cajera = getSharedPreferences("bizm_pos", MODE_PRIVATE)
+                    .getString("cajera", "");
+            int versionCode = 0;
+            String versionName = "";
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager()
+                        .getPackageInfo(getPackageName(), 0);
+                versionCode = pi.versionCode;
+                versionName = pi.versionName;
+            } catch (Exception ignored) {
+            }
+            return "{\"cajera\":\"" + escaparJson(cajera)
+                    + "\",\"versionCode\":" + versionCode
+                    + ",\"versionName\":\"" + escaparJson(versionName) + "\"}";
+        }
+
+        @JavascriptInterface
+        public void irAlServidor() {
+            handler.post(new Runnable() {
+                @Override
+                public void run() {
+                    modoEmergencia = false;
+                    crearWebView(null);
+                }
+            });
+        }
+    }
+
+    private String errorJson(String msg) {
+        return "{\"__error\":\"" + escaparJson(msg) + "\",\"status\":0}";
+    }
+
+    private String escaparJson(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\n", " ").replace("\r", " ");
+    }
+
+    private String extraerCookie(String cookies, String nombre) {
+        if (cookies == null) return null;
+        String busca = nombre + "=";
+        for (String trozo : cookies.split(";")) {
+            String c = trozo.trim();
+            if (c.startsWith(busca)) return c.substring(busca.length()).trim();
+        }
+        return null;
+    }
+
+    /** Petición HTTP al ERP con cookies de sesión y CSRF (sin librerías). */
+    private String httpServidor(String metodo, String ruta, String json) {
+        HttpURLConnection conn = null;
+        try {
+            String base = getString(R.string.erp_url);
+            URL url = new URL(base + ruta);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod(metodo);
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(12000);
+            conn.setInstanceFollowRedirects(false);
+            String cookies = CookieManager.getInstance().getCookie(base);
+            if (cookies != null) conn.setRequestProperty("Cookie", cookies);
+            if ("POST".equals(metodo)) {
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
+                String csrf = extraerCookie(cookies, "csrftoken");
+                if (csrf != null) conn.setRequestProperty("X-CSRFToken", csrf);
+                byte[] cuerpo = (json == null ? "{}" : json).getBytes(StandardCharsets.UTF_8);
+                OutputStream os = conn.getOutputStream();
+                os.write(cuerpo);
+                os.flush();
+                os.close();
+            }
+            int code = conn.getResponseCode();
+            InputStream is = (code >= 200 && code < 300)
+                    ? conn.getInputStream() : conn.getErrorStream();
+            StringBuilder sb = new StringBuilder();
+            if (is != null) {
+                BufferedReader br = new BufferedReader(
+                        new InputStreamReader(is, StandardCharsets.UTF_8));
+                String linea;
+                while ((linea = br.readLine()) != null) sb.append(linea).append('\n');
+                br.close();
+            }
+            String texto = sb.toString().trim();
+            if (code >= 200 && code < 300) {
+                return texto.isEmpty() ? "{}" : texto;
+            }
+            return "{\"__error\":\"HTTP " + code + "\",\"status\":" + code + "}";
+        } catch (Exception e) {
+            return errorJson(e.getMessage() == null ? "Sin conexión" : e.getMessage());
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     private void mostrarNotificacion(String titulo, String mensaje, String ruta) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm == null) return;
@@ -200,12 +337,25 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         web.addJavascriptInterface(new PuenteJS(), "BizMasterApp");
+        web.addJavascriptInterface(new PosOfflineBridge(), "PosOfflineBridge");
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedError(WebView view, int errorCode, String desc, String url) {
                 handler.removeCallbacks(reintentar);
-                handler.postDelayed(reintentar, 5000);
+                // Solo fallos de la página principal (no imágenes sueltas).
+                boolean principal = (url == null || url.equals(view.getUrl())
+                        || url.equals(urlInicial(getIntent())));
+                if (!principal) return;
+                if (!modoEmergencia) {
+                    // Sin servidor: carga el POS de emergencia incluido en el APK.
+                    modoEmergencia = true;
+                    handler.post(new Runnable() {
+                        @Override public void run() {
+                            if (web != null) web.loadUrl(OFFLINE_URL);
+                        }
+                    });
+                }
             }
 
             @Override

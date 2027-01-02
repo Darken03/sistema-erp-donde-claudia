@@ -1892,3 +1892,32 @@ class MensajeChat(models.Model):
 
     def __str__(self):
         return f'{self.remitente_nombre}: {self.texto[:40]}'
+
+
+class VentaOfflineSync(models.Model):
+    """Idempotencia de ventas del POS de emergencia (APK sin servidor).
+
+    Cada venta/fiado creado sin conexión lleva un `offline_id` único.
+    Al volver el servidor, este registro evita duplicar aunque el
+    reintento se dispare varias veces (red inestable, cierre del app...).
+    """
+    offline_id = models.CharField(max_length=60, unique=True)
+    usuario = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True)
+    turno = models.ForeignKey(
+        Turno, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ventas_offline_sync')
+    venta = models.ForeignKey(
+        Venta, on_delete=models.SET_NULL, null=True, blank=True)
+    deuda = models.ForeignKey(
+        'Deuda', on_delete=models.SET_NULL, null=True, blank=True)
+    turno_local = models.CharField(max_length=60, blank=True, default='')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Venta offline sincronizada'
+        verbose_name_plural = 'Ventas offline sincronizadas'
+        ordering = ['-creado_en']
+
+    def __str__(self):
+        return f'Offline {self.offline_id}'

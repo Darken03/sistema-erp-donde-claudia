@@ -59,6 +59,7 @@ urlpatterns = [
     path('pos/entradas/', views.pos_mis_entradas, name='pos_mis_entradas'),
     path('pos/ping/', views.pos_ping, name='pos_ping'),
     path('pos/catalogo/', views.pos_catalogo, name='pos_catalogo'),
+    path('pos/offline/sync/', views.pos_offline_sync, name='pos_offline_sync'),
     path('pos/ticket/<int:pk>/', views.pos_ticket, name='pos_ticket'),
     path('pos/registrar-gasto/', views.pos_registrar_gasto, name='pos_registrar_gasto'),
     path('pos/gastos/', views.pos_mis_gastos, name='pos_mis_gastos'),

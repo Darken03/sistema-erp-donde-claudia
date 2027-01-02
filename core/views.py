@@ -32,7 +32,7 @@ from .models import (
     ConteoRecepcion, ConteoRecepcionLinea, RetiroFondoProveedor,
     ALMACEN_PROVEEDOR, almacen_proveedor_nombre, Almacen, ConfiguracionTienda,
     get_almacen_unico, AlmacenStock, AlmacenEntrada, AlmacenTraslado, AlmacenMovimiento,
-    PuntoVenta, ConversacionChat, MensajeChat,
+    PuntoVenta, ConversacionChat, MensajeChat, VentaOfflineSync,
 )
 from .forms import (
     ProductoForm, CategoriaForm, CategoriaTiendaForm, EmpleadoForm, PresentacionFormSet,
@@ -2562,8 +2562,15 @@ def _resolver_presentacion(producto, presentacion_id):
 @require_POST
 def pos_procesar_venta(request):
     try:
+        return _procesar_venta_pos_data(request, json.loads(request.body))
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+def _procesar_venta_pos_data(request, data):
+    """Lógica de venta POS reutilizable por el sync offline (idempotente)."""
+    try:
         from decimal import ROUND_HALF_UP
-        data = json.loads(request.body)
         items = data.get('items', [])
         metodo_pago = data.get('metodo_pago', 'efectivo')
         # POS en pesos enteros (sin centavos): 220.2 -> 220.
@@ -2766,6 +2773,145 @@ def pos_catalogo(request):
 
 
 @login_required
+def _turno_para_sync_offline(request):
+    """Turno activo del cajero; si no hay, lo abre al sincronizar.
+
+    En multi-POS exige un punto de venta asignado al empleado (la
+    recepción sigue siendo obligatoria antes de vender, igual que en
+    el POS online: sus errores se devuelven por venta).
+    """
+    try:
+        empleado = request.user.empleado
+    except Empleado.DoesNotExist:
+        return None, 'Tu usuario no tiene ficha de empleado.'
+    if not empleado.activo:
+        return None, 'Tu ficha de empleado está inactiva.'
+    turno = empleado.turno_abierto
+    if turno is None:
+        es_multi = modo_actual() == 'multi_pos'
+        if es_multi and not empleado.punto_venta_id:
+            return None, ('Sin punto de venta asignado: abra el turno '
+                          'en el servidor antes de sincronizar.')
+        with transaction.atomic():
+            turno = Turno.objects.create(
+                empleado=empleado,
+                punto_venta=(empleado.punto_venta if es_multi else None))
+            # Declaración automática con nota de auditoría: el cajero
+            # abrió el turno sin servidor, por eso no pudo hacer el
+            # conteo de recepción en pantalla. Sin esto el POS bloquearía
+            # la sincronización de las ventas.
+            ConteoRecepcion.objects.create(
+                turno=turno, estado='completado',
+                declarado_por=request.user,
+                declarado_at=timezone.now(),
+                nota='Apertura automática: POS de emergencia sin servidor')
+    return turno, None
+
+
+def _deudor_desde_offline(dn):
+    """Crea (o reutiliza) un deudor nuevo anotado sin conexión."""
+    nombre = str(dn.get('nombre') or '').strip()
+    alias = str(dn.get('alias') or '').strip()
+    if not nombre or not alias:
+        return None, 'Un deudor nuevo necesita nombre y alias.'
+    existente = Deudor.objects.filter(alias__iexact=alias).first()
+    if existente is not None:
+        return existente, None
+    deudor = Deudor.objects.create(
+        nombre=nombre,
+        alias=alias,
+        apellido=str(dn.get('apellido') or '').strip(),
+        ci=(str(dn.get('ci') or '').strip() or None),
+    )
+    return deudor, None
+
+
+@login_required
+@require_POST
+def pos_offline_sync(request):
+    """Sincroniza el POS de emergencia del APK cuando vuelve el servidor.
+
+    - Idempotente por `offline_id`: reintentar N veces nunca duplica
+      una venta ni una deuda (`VentaOfflineSync`).
+    - Reutiliza EXACTAMENTE la lógica del POS online
+      (`_procesar_venta_pos_data` y `_crear_deuda_pos_data`):
+      el stock se descuenta AQUÍ, al sincronizar.
+    - Parcial: una venta con error (p. ej. stock insuficiente) no
+      bloquea las demás; se devuelve el detalle para que la app la
+      conserve en su cola y avise.
+    """
+    try:
+        data = json.loads(request.body.decode('utf-8') or '{}')
+    except Exception:
+        return JsonResponse({'error': 'JSON inválido.'}, status=400)
+    ventas = data.get('ventas') or []
+    if not isinstance(ventas, list):
+        return JsonResponse({'error': 'Formato de ventas inválido.'}, status=400)
+    turno_local = data.get('turno_local') or {}
+    numero_local = str(turno_local.get('numero') or '')[:60]
+
+    turno, err = _turno_para_sync_offline(request)
+    if err:
+        return JsonResponse({'error': err}, status=400)
+
+    sincronizadas, ya, errores = [], [], {}
+    for v in ventas:
+        if not isinstance(v, dict):
+            continue
+        oid = str(v.get('offline_id') or '').strip()[:60]
+        if not oid:
+            continue
+        if VentaOfflineSync.objects.filter(offline_id=oid).exists():
+            ya.append(oid)
+            continue
+        tipo = v.get('tipo', 'efectivo')
+        venta_obj = None
+        deuda_obj = None
+        if tipo == 'fiado':
+            payload = dict(v)
+            dn = v.get('deudor_nuevo')
+            if dn and not payload.get('deudor_id'):
+                deudor, derr = _deudor_desde_offline(dn)
+                if derr:
+                    errores[oid] = derr
+                    continue
+                payload['deudor_id'] = deudor.pk
+            payload.pop('deudor_nuevo', None)
+            payload['tipo'] = 'producto'  # el fiado offline siempre es de producto
+            if not payload.get('motivo'):
+                payload['motivo'] = 'Venta fiada en modo emergencia'
+            resp = _crear_deuda_pos_data(request, payload)
+        else:
+            resp = _procesar_venta_pos_data(request, v)
+        try:
+            body = json.loads(resp.content.decode('utf-8'))
+        except Exception:
+            body = {}
+        if resp.status_code == 200 and body.get('success'):
+            if tipo == 'fiado':
+                numero = body.get('numero')
+                deuda_obj = (Deuda.objects.filter(numero_deuda=numero).first()
+                             if numero else None)
+                if deuda_obj is None:
+                    deuda_obj = Deuda.objects.filter(
+                        usuario=request.user).order_by('-id').first()
+            else:
+                venta_obj = Venta.objects.filter(pk=body.get('venta_id')).first()
+            VentaOfflineSync.objects.create(
+                offline_id=oid, usuario=request.user, turno=turno,
+                venta=venta_obj, deuda=deuda_obj, turno_local=numero_local)
+            sincronizadas.append(oid)
+        else:
+            errores[oid] = body.get('error') or ('HTTP ' + str(resp.status_code))
+    return JsonResponse({
+        'ok': True,
+        'sincronizadas': sincronizadas,
+        'ya_existentes': ya,
+        'errores': errores,
+        'turno_id': turno.pk if turno else None,
+    })
+
+
 def pos_ticket(request, pk):
     venta = get_object_or_404(Venta, pk=pk)
     if venta.cajero != request.user and not request.user.perfil.es_admin:
@@ -6642,7 +6788,14 @@ def pos_deudor_crear(request):
 @require_POST
 def pos_deuda_crear(request):
     try:
-        data = json.loads(request.body)
+        return _crear_deuda_pos_data(request, json.loads(request.body))
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+def _crear_deuda_pos_data(request, data):
+    """Lógica de deuda/fiado reutilizable por el sync offline."""
+    try:
         deudor = get_object_or_404(Deudor, pk=data.get('deudor_id'))
         from .models import PresentacionProducto
         motivo_base = data.get('motivo', '')
